@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.16)
+project(AllClear CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# No external dependencies — standard C++ only (§13).
+
+# Collect all source files under src/ (excluding the STL demo which is never
+# linked into the main binary per §2.3).
+set(SOURCES
+    src/main.cpp
+    src/core/DynamicArray.h
+    src/core/Pair.h
+    src/core/AppException.h
+    src/core/FileEntity.h
+    src/core/HybridAsset.h
+    src/core/Checksum.h
+    src/core/Verdict.h
+    src/core/RiskScore.h
+    src/core/FileController.h
+    src/scanners/Scanner.h
+    src/scanners/ConcreteScanners.h
+    src/persistence/SignatureDatabase.h
+    src/persistence/ScanHistory.h
+    src/persistence/QuarantineManager.h
+    src/presentation/ConsoleView.h
+    src/presentation/ReportPrinter.h
+    src/platform/ContextMenuInstaller.h
+)
+
+add_executable(AllClear ${SOURCES})
+
+target_include_directories(AllClear PRIVATE src)
+
+# AddressSanitizer build — enable with:
+#   cmake -DENABLE_ASAN=ON ..
+# Required by §8.2: catching real leaks/use-after-free is stronger than
+# saying "we were careful."
+option(ENABLE_ASAN "Enable AddressSanitizer" OFF)
+if(ENABLE_ASAN)
+    target_compile_options(AllClear PRIVATE -fsanitize=address -g)
+    target_link_options(AllClear PRIVATE -fsanitize=address)
+endif()
+
+# STL demo is built as a standalone executable — never linked into AllClear.
+add_executable(StlOverviewDemo
+    src/demo/stl_overview_demo.cpp
+)
+target_include_directories(StlOverviewDemo PRIVATE src)
