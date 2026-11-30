@@ -26,8 +26,11 @@ set(SOURCES
     src/persistence/ScanHistory.h
     src/persistence/QuarantineManager.h
     src/presentation/ConsoleView.h
+    src/presentation/ConsoleView.cpp
     src/presentation/ReportPrinter.h
+    src/presentation/ReportPrinter.cpp
     src/platform/ContextMenuInstaller.h
+    src/platform/ContextMenuInstaller.cpp
 )
 
 add_executable(AllClear ${SOURCES})
