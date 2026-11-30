@@ -51,6 +51,33 @@ Crucially, the entire architecture is built strictly within the topics taught in
       2. **Diagram 2: Signature & SignatureDatabase** (Friend functions, friend classes, CSV stream CRUD, composition with `DynamicArray<T>`)
     - Documented the architecture mapping directly to the syllabus requirements.
 
+### Week 3 (Week of Dec 8) — Binary File I/O, Serialization & Exception Hierarchy
+- **Lecture Topics Paced:** Binary file stream I/O, `seekg`/`seekp`/`tellg`/`tellp` random access, serialization, user-defined exception handling (Dec 10–11 lectures).
+- **Core Activities:**
+  - Areeba implemented `ScanLogEntry` binary serialization (`writeTo`/`readFrom`) and `ScanHistory` random-access record CRUD.
+  - Umer completed the polymorphic `Scanner` hierarchy (`Scanner*` base pointer dispatch).
+  - Rida implemented the `Identifiable`/`Loggable`/`Scannable`/`HybridAsset` diamond inheritance demo using `virtual` inheritance.
+  - **Amna's Contributions:**
+    - Drafted and implemented the `AppException` class hierarchy in `src/core/AppException.h` and `src/core/AppException.cpp`.
+    - Wired `FileNotFoundException`, `InvalidRecordException`, and `DuplicateSignatureException` into the system architecture.
+    - Authored the core architectural rationale: *"Why We Don't Use Smart Pointers / Why Raw new-delete"* for coursework documentation and viva examination preparation.
+
+---
+
+## 4. Architectural Rationale: Manual Memory Management vs. Modern Smart Pointers
+
+A deliberate architectural decision in AllClear is the strict exclusion of modern C++ smart pointers (`std::unique_ptr`, `std::shared_ptr`). In commercial production software, smart pointers are standard practice to automate RAII. However, in this semester coursework project, using smart pointers would directly obscure and circumvent the core syllabus topics being evaluated:
+
+1. **Demonstrating Dynamic Memory Lifecycle (`new` and `delete`):**
+   Our syllabus explicitly tests manual allocation, tracking object ownership, and explicit destruction. Hiding this behind `std::make_unique` removes the opportunity to prove an understanding of heap memory allocation mechanics.
+2. **Virtual Destructors in Polymorphic Hierarchies:**
+   When deleting derived scanner instances through a base pointer (`Scanner*`), the base class destructor must be marked `virtual`. If it were omitted, deleting through a base pointer would cause undefined behavior and resource leaks. With manual `delete`, this mechanic is exposed and testable.
+3. **Dangling Objects and Scope Ownership:**
+   Manual management forces our architecture to explicitly define ownership rules (such as `FileController` owning and deallocating its aggregated `Scanner*` instances in its destructor), directly demonstrating how dangling pointers and double frees are prevented.
+4. **The Rule of Three:**
+   Because dynamic resources are managed directly (notably the raw buffer in `DynamicArray<T>`), our classes explicitly implement the destructor, copy constructor (deep copy), and copy assignment operator. Automated smart containers make understanding deep vs. shallow copying invisible.
+
+
 ---
 
 ## 3. System Architecture & UML Diagrams
