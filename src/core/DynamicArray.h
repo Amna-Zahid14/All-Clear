@@ -18,6 +18,7 @@ private:
 public:
     DynamicArray();
     DynamicArray(const DynamicArray<T>& other); // deep copy
+    DynamicArray<T>& operator=(const DynamicArray<T>& other);
     ~DynamicArray();
 
     void add(T item);
@@ -31,6 +32,36 @@ public:
 template <typename T>
 DynamicArray<T>::DynamicArray() : data(nullptr), count(0), capacity(4) {
     data = new T[capacity];
+}
+
+template <typename T>
+DynamicArray<T>::DynamicArray(const DynamicArray<T>& other)
+    : data(nullptr), count(other.count), capacity(other.capacity) {
+    // Allocate a separate buffer so mutating a copy never mutates the original
+    // and destroying both does not double-free the same pointer.
+    data = new T[capacity];
+    for (int i = 0; i < count; ++i) {
+        data[i] = other.data[i];
+    }
+}
+
+template <typename T>
+DynamicArray<T>& DynamicArray<T>::operator=(const DynamicArray<T>& other) {
+    // Guard against self-assignment before freeing existing buffer.
+    if (this == &other) {
+        return *this;
+    }
+
+    T* newData = new T[other.capacity];
+    for (int i = 0; i < other.count; ++i) {
+        newData[i] = other.data[i];
+    }
+
+    delete[] data;
+    data = newData;
+    count = other.count;
+    capacity = other.capacity;
+    return *this;
 }
 
 template <typename T>
