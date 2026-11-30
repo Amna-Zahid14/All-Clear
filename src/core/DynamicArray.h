@@ -3,6 +3,8 @@
 #ifndef DYNAMICARRAY_H
 #define DYNAMICARRAY_H
 
+#include <stdexcept>
+
 template <typename T>
 class DynamicArray {
 private:
@@ -25,5 +27,81 @@ public:
     const T& operator[](int index) const;
     int size() const;
 };
+
+template <typename T>
+DynamicArray<T>::DynamicArray() : data(nullptr), count(0), capacity(4) {
+    data = new T[capacity];
+}
+
+template <typename T>
+DynamicArray<T>::~DynamicArray() {
+    // Explicit delete[] required because this class manages raw heap memory.
+    delete[] data;
+    data = nullptr;
+}
+
+template <typename T>
+void DynamicArray<T>::resize() {
+    int newCapacity = capacity * 2;
+    T* newData = new T[newCapacity];
+
+    for (int i = 0; i < count; ++i) {
+        newData[i] = data[i];
+    }
+
+    delete[] data;
+    data = newData;
+    capacity = newCapacity;
+}
+
+template <typename T>
+void DynamicArray<T>::add(T item) {
+    if (count == capacity) {
+        resize();
+    }
+    data[count] = item;
+    ++count;
+}
+
+template <typename T>
+void DynamicArray<T>::removeAt(int index) {
+    if (index < 0 || index >= count) {
+        throw std::out_of_range("DynamicArray::removeAt index out of range");
+    }
+
+    for (int i = index; i < count - 1; ++i) {
+        data[i] = data[i + 1];
+    }
+    --count;
+}
+
+template <typename T>
+T DynamicArray<T>::get(int index) const {
+    if (index < 0 || index >= count) {
+        throw std::out_of_range("DynamicArray::get index out of range");
+    }
+    return data[index];
+}
+
+template <typename T>
+T& DynamicArray<T>::operator[](int index) {
+    if (index < 0 || index >= count) {
+        throw std::out_of_range("DynamicArray::operator[] index out of range");
+    }
+    return data[index];
+}
+
+template <typename T>
+const T& DynamicArray<T>::operator[](int index) const {
+    if (index < 0 || index >= count) {
+        throw std::out_of_range("DynamicArray::operator[] const index out of range");
+    }
+    return data[index];
+}
+
+template <typename T>
+int DynamicArray<T>::size() const {
+    return count;
+}
 
 #endif // DYNAMICARRAY_H
