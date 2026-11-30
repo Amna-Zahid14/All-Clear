@@ -38,3 +38,126 @@ Crucially, the entire architecture is built strictly within the topics taught in
     - Created the official GitHub Pull Request Template (`.github/pull_request_template.md`) enforcing syllabus constraints and code review checks.
     - Documented repository branch protection guidelines in `BRANCH_PROTECTION.md`.
     - Initialized the coursework progress report and structured the documentation tracking deliverables.
+
+### Week 2 (Week of Dec 1) — File Handling, CSV Database & UML Modeling
+- **Lecture Topics Paced:** File handling, stream I/O (`ifstream`/`ofstream`), CSV CRUD operations, friend functions & classes (Dec 3–4 lectures).
+- **Core Activities:**
+  - Rida designed `Signature` and `SignatureDatabase` with CSV file operations (`loadAll`, `saveAll`, `addSignature`, `removeSignature`, `updateSignature`, `search`).
+  - Umer implemented the `FileEntity` class hierarchy demonstrating abstract classes, pure virtual functions, and static members.
+  - Areeba developed `Checksum::compute()` for byte-level hash simulation and equality operator overload.
+  - **Amna's Contributions:**
+    - Authored the first two formal UML class diagrams for the coursework report:
+      1. **Diagram 1: FileEntity Hierarchy** (Hierarchical + Multilevel Inheritance)
+      2. **Diagram 2: Signature & SignatureDatabase** (Friend functions, friend classes, CSV stream CRUD, composition with `DynamicArray<T>`)
+    - Documented the architecture mapping directly to the syllabus requirements.
+
+---
+
+## 3. System Architecture & UML Diagrams
+
+### 3.1 Diagram 1: FileEntity Hierarchy (Hierarchical & Multilevel Inheritance)
+*Topics Demonstrated: Abstract Base Class, Pure Virtual Functions, Static Member Variables/Functions, Const Member Functions, Hierarchical Inheritance, Multilevel Inheritance.*
+
+```mermaid
+classDiagram
+    class FileEntity {
+        <<abstract>>
+        #string name
+        #string path
+        #long sizeInBytes
+        #static int totalFilesCreated
+        +FileEntity(string name, string path, long size)
+        +virtual ~FileEntity()
+        +virtual void describe() const = 0
+        +string getName() const
+        +string getPath() const
+        +long getSizeInBytes() const
+        +static int getTotalFilesCreated()
+    }
+
+    class DocumentFile {
+        #int pageCount
+        +DocumentFile(string name, string path, long size, int pages)
+        +virtual ~DocumentFile()
+        +virtual void describe() const override
+        +int getPageCount() const
+    }
+
+    class PdfDocumentFile {
+        -string pdfVersion
+        +PdfDocumentFile(string name, string path, long size, int pages, string version)
+        +virtual ~PdfDocumentFile()
+        +virtual void describe() const override
+        +string getPdfVersion() const
+    }
+
+    class MediaFile {
+        -int durationSeconds
+        +MediaFile(string name, string path, long size, int duration)
+        +virtual ~MediaFile()
+        +virtual void describe() const override
+    }
+
+    class ExecutableFile {
+        -string targetArchitecture
+        +ExecutableFile(string name, string path, long size, string arch)
+        +virtual ~ExecutableFile()
+        +virtual void describe() const override
+    }
+
+    FileEntity <|-- DocumentFile : Hierarchical
+    DocumentFile <|-- PdfDocumentFile : Multilevel
+    FileEntity <|-- MediaFile : Hierarchical
+    FileEntity <|-- ExecutableFile : Hierarchical
+```
+
+### 3.2 Diagram 2: Signature & SignatureDatabase (CSV CRUD & Friend Relationships)
+*Topics Demonstrated: Composition, Friend Function (`operator<<`), Friend Class (`ReportPrinter`), Stream I/O, User-Defined Exceptions.*
+
+```mermaid
+classDiagram
+    class Signature {
+        -long checksum
+        -string label
+        -string dateAdded
+        +Signature()
+        +Signature(long checksum, string label, string dateAdded)
+        +long getChecksum() const
+        +string getLabel() const
+        +string getDateAdded() const
+        +friend ostream& operator<<(ostream& os, const Signature& sig)
+        +friend class ReportPrinter
+    }
+
+    class ReportPrinter {
+        +void printFormatted(const Signature& sig) const
+    }
+
+    class SignatureDatabase {
+        -string filePath
+        -DynamicArray~Signature~ signatures
+        +SignatureDatabase(string filePath)
+        +void loadAll()
+        +void saveAll() const
+        +void addSignature(const Signature& sig)
+        +void removeSignature(long checksum)
+        +void updateSignature(long checksum, const string& newLabel)
+        +bool search(long checksum) const
+        +int getCount() const
+    }
+
+    class DynamicArray~T~ {
+        -T* data
+        -int count
+        -int capacity
+        +void add(T item)
+        +void removeAt(int index)
+        +T get(int index) const
+        +int size() const
+    }
+
+    SignatureDatabase *-- DynamicArray~T~ : Composition
+    SignatureDatabase ..> Signature : Manages (CRUD)
+    ReportPrinter ..> Signature : Friend Access (Private Members)
+```
+
