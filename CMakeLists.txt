@@ -15,13 +15,20 @@ set(SOURCES
     src/core/AppException.h
     src/core/AppException.cpp
     src/core/FileEntity.h
+    src/core/FileEntity.cpp
     src/core/HybridAsset.h
+    src/core/HybridAsset.cpp
     src/core/Checksum.h
     src/core/Verdict.h
+    src/core/Verdict.cpp
     src/core/RiskScore.h
+    src/core/RiskScore.cpp
     src/core/FileController.h
+    src/core/FileController.cpp
     src/scanners/Scanner.h
+    src/scanners/Scanner.cpp
     src/scanners/ConcreteScanners.h
+    src/scanners/ConcreteScanners.cpp
     src/persistence/SignatureDatabase.h
     src/persistence/ScanHistory.h
     src/persistence/QuarantineManager.h

@@ -17,6 +17,8 @@ struct RawFileData {
     std::string fileName;
 
     RawFileData();
+    RawFileData(const RawFileData& other);
+    RawFileData& operator=(const RawFileData& other);
     ~RawFileData();
 };
 
