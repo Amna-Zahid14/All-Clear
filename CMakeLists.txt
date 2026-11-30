@@ -13,6 +13,7 @@ set(SOURCES
     src/core/DynamicArray.h
     src/core/Pair.h
     src/core/AppException.h
+    src/core/AppException.cpp
     src/core/FileEntity.h
     src/core/HybridAsset.h
     src/core/Checksum.h
