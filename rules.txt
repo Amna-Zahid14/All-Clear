@@ -1,0 +1,9 @@
+# AllClear User-Owned Policy Rules (sec 5.11)
+# Edit this file directly to customize what AllClear blocks or warns about.
+# Syntax:
+#   EXTENSION <ext> <BLOCK|WARN>
+#   SIZE > <size><B|KB|MB> <BLOCK|WARN>
+#   ENTROPY > <0.0-8.0> <BLOCK|WARN>
+EXTENSION .scr BLOCK
+SIZE > 50MB WARN
+ENTROPY > 7.5 WARN
