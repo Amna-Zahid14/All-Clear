@@ -18,14 +18,17 @@ private:
     long checksum;
     std::string label;
     std::string dateAdded;
+    std::string sha256;
 
 public:
     Signature();
     Signature(long checksum, const std::string& label, const std::string& dateAdded);
+    Signature(long checksum, const std::string& label, const std::string& dateAdded, const std::string& sha256);
 
     long getChecksum() const;
     std::string getLabel() const;
     std::string getDateAdded() const;
+    std::string getSha256() const;
 
     // Friend function — compact single-line print without exposing every field
     // via a public getter (§9: 23-Oct, demonstrates friend functions).
@@ -63,6 +66,9 @@ public:
 
     // Returns a pointer to the matching Signature, or nullptr if not found.
     const Signature* search(long checksum) const;
+
+    // Searches by lowercase 64-char SHA-256 hash, or returns nullptr if not found.
+    const Signature* searchByHash(const std::string& sha256) const;
 
     int getCount() const;
 };
