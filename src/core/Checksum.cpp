@@ -4,7 +4,29 @@
 #include "AppException.h"
 #include <fstream>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace {
+
+#ifdef _WIN32
+std::wstring utf8ToWide(const std::string& utf8) {
+    if (utf8.empty()) {
+        return L"";
+    }
+    int len = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, NULL, 0);
+    if (len <= 0) {
+        return L"";
+    }
+    std::wstring wide(static_cast<std::size_t>(len), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, &wide[0], len);
+    if (!wide.empty() && wide[wide.size() - 1] == L'\0') {
+        wide.pop_back();
+    }
+    return wide;
+}
+#endif
 
 unsigned long mixByte(unsigned long currentHash, unsigned char byteVal) {
     // Rotating additive/XOR mix — fast and deterministic, not cryptographic (§2.4).
@@ -31,7 +53,12 @@ long Checksum::getValue() const {
 }
 
 long Checksum::compute(const std::string& path, int blockSize) {
+#ifdef _WIN32
+    std::wstring widePath = utf8ToWide(path);
+    std::ifstream in(widePath.c_str(), std::ios::binary);
+#else
     std::ifstream in(path.c_str(), std::ios::binary);
+#endif
     if (!in.is_open()) {
         throw FileNotFoundException(path);
     }
@@ -56,7 +83,12 @@ long Checksum::compute(const std::string& path, bool singlePass) {
         return compute(path, 1024);
     }
 
+#ifdef _WIN32
+    std::wstring widePath = utf8ToWide(path);
+    std::ifstream in(widePath.c_str(), std::ios::binary);
+#else
     std::ifstream in(path.c_str(), std::ios::binary);
+#endif
     if (!in.is_open()) {
         throw FileNotFoundException(path);
     }
