@@ -302,10 +302,10 @@ bool gCompactFallback = false;
 
 void drawHeaderWave(Canvas& canvas, int ox, int oy) {
     const char* leftWave[4] = {
-        "░·     ",
-        "▒░·    ",
-        "░▒░·   ",
-        "·░▒░·  "
+        "░·  ",
+        "▒░· ",
+        "░▒· ",
+        "·░  "
     };
     for (int r = 0; r < 4; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(leftWave[r]);
@@ -376,14 +376,10 @@ void drawShieldLogo(Canvas& canvas, int ox, int oy) {
     canvas.drawText(ox + 14, oy + 6, "╲ ╱", TITLE_TOP, BG_DARK, true);
     canvas.drawText(ox + 15, oy + 7, "╲╱", TITLE_TOP, BG_DARK, true);
 
-    // Concentric glowing elliptical base beneath shield
-    canvas.drawText(ox + 11, oy + 10, "░▒▓", PURPLE_MID, BG_DARK);
-    canvas.drawText(ox + 14, oy + 10, "═══", TITLE_TOP, BG_DARK, true);
-    canvas.drawText(ox + 17, oy + 10, "▓▒░", PURPLE_MID, BG_DARK);
-
-    canvas.drawText(ox + 7, oy + 11, "·───════", PURPLE_DIM, BG_DARK);
-    canvas.drawText(ox + 15, oy + 11, "═══", PURPLE_ACCENT, BG_DARK, true);
-    canvas.drawText(ox + 18, oy + 11, "════───·", PURPLE_DIM, BG_DARK);
+    // Concentric glowing elliptical base beneath shield tip (row oy + 11)
+    canvas.drawText(ox + 7, oy + 11, "·──░▒▓", PURPLE_MID, BG_DARK);
+    canvas.drawText(ox + 13, oy + 11, "═══════", TITLE_TOP, BG_DARK, true);
+    canvas.drawText(ox + 20, oy + 11, "▓▒░──·", PURPLE_MID, BG_DARK);
 
     (void)outerLines;
 }
