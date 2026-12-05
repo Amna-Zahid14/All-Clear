@@ -1,6 +1,5 @@
 #include "ui.hpp"
 
-#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
@@ -49,10 +48,9 @@ const Color WHITE_TEXT       = { 243, 236, 255 }; // #F3ECFF
 const Color DOT_RED          = { 255, 95,  86 };  // #FF5F56
 const Color DOT_YELLOW       = { 255, 189, 46 };  // #FFBD2E
 const Color DOT_GREEN        = { 39,  201, 63 };  // #27C93F
-const Color ERR_RED          = { 255, 85,  85 };  // #FF5555
 
 const int DESIGN_WIDTH  = 120;
-const int DESIGN_HEIGHT = 35;
+const int DESIGN_HEIGHT = 28;
 
 Color lerp(const Color& c1, const Color& c2, double t) {
     if (t < 0.0) {
@@ -112,13 +110,6 @@ public:
     int getWidth() const { return width; }
     int getHeight() const { return height; }
 
-    void clear(const Color& bg) {
-        Cell blank{ " ", LAVENDER, bg, false, false };
-        for (std::size_t i = 0; i < cells.size(); ++i) {
-            cells[i] = blank;
-        }
-    }
-
     void setCell(int x, int y, const std::string& utf8, const Color& fg, const Color& bg,
                  bool bold = false, bool italic = false) {
         if (x < 0 || x >= width || y < 0 || y >= height) {
@@ -176,12 +167,22 @@ public:
         drawVLine(x2, y1 + 1, y2 - 1, "│", fg, bg);
     }
 
-    std::string buildAnsiFrame(bool clearWholeScreen) const {
+    // Renders rows [startRow, endRow) into a single ANSI truecolor buffer
+    std::string buildAnsiFrameRange(int startRow, int endRow, bool clearWholeScreen) const {
+        if (startRow < 0) {
+            startRow = 0;
+        }
+        if (endRow > height) {
+            endRow = height;
+        }
+
         std::string frame;
-        frame.reserve(static_cast<std::size_t>(width * height * 24));
+        frame.reserve(static_cast<std::size_t>((endRow - startRow) * width * 20));
 
         if (clearWholeScreen) {
-            frame += "\033[?25l\033[48;2;5;3;10m\033[2J\033[H";
+            frame += "\033[?25l\033[48;2;5;3;10m\033[2J\033[3J\033[H";
+        } else {
+            frame += "\033[?25l";
         }
 
         Color curFg{ 255, 255, 255 };
@@ -190,7 +191,7 @@ public:
         bool curItalic = false;
         bool firstCell = true;
 
-        for (int y = 0; y < height; ++y) {
+        for (int y = startRow; y < endRow; ++y) {
             std::ostringstream pos;
             pos << "\033[" << (y + 1) << ";1H";
             frame += pos.str();
@@ -208,7 +209,7 @@ public:
                     }
                     curBold = c.bold;
                     curItalic = c.italic;
-                    firstCell = true; // force fg/bg re-emit after SGR 0 reset
+                    firstCell = true;
                 }
 
                 if (firstCell || c.fg != curFg) {
@@ -268,7 +269,7 @@ void initTerminalPlatform() {
 }
 
 TermSize queryTerminalSize() {
-    TermSize ts{ DESIGN_WIDTH, DESIGN_HEIGHT, false };
+    TermSize ts{ DESIGN_WIDTH, 30, false };
 #ifdef _WIN32
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     CONSOLE_SCREEN_BUFFER_INFO csbi;
@@ -288,198 +289,169 @@ TermSize queryTerminalSize() {
     return ts;
 }
 
-// Persistent layout coordinates computed during render_banner / render_main_menu
 BannerInfo gCachedBannerInfo;
 bool gHasBanner = false;
+bool gBannerRenderedOnScreen = false;
 int gOffsetX = 0;
 int gOffsetY = 0;
 int gLastTermCols = DESIGN_WIDTH;
-int gLastTermRows = DESIGN_HEIGHT;
-int gPromptRow1Based = 30;
+int gLastTermRows = 30;
+int gPromptRow1Based = 25;
 int gPromptCol1Based = 29;
 bool gCompactFallback = false;
 
 void drawHeaderWave(Canvas& canvas, int ox, int oy) {
-    // Faint purple wave/dot mesh on far-left and far-right edges of header
-    const char* leftWave[5] = {
-        "░·        ",
-        "▒░·       ",
-        "░▒░·      ",
-        "·░▒░·     ",
-        " ░▒░·     "
+    const char* leftWave[4] = {
+        "░·     ",
+        "▒░·    ",
+        "░▒░·   ",
+        "·░▒░·  "
     };
-    for (int r = 0; r < 5; ++r) {
+    for (int r = 0; r < 4; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(leftWave[r]);
         for (std::size_t c = 0; c < glyphs.size(); ++c) {
             if (glyphs[c] != " ") {
-                Color col = lerp(PURPLE_FAINT, PURPLE_DIM, static_cast<double>(r) / 4.0);
-                canvas.setCell(ox + 2 + static_cast<int>(c), oy + 9 + r, glyphs[c], col, BG_DARK);
+                Color col = lerp(PURPLE_FAINT, PURPLE_DIM, static_cast<double>(r) / 3.0);
+                canvas.setCell(ox + 2 + static_cast<int>(c), oy + 8 + r, glyphs[c], col, BG_DARK);
             }
         }
     }
 
-    const char* rightWave[7] = {
-        "      ·░▒░ ",
-        "    ·░▒░▒░ ",
-        "  ·░▒░▒▓▒░ ",
-        " ·░▒░▒▓▒░  ",
-        "·░▒░▒▓▒░   ",
-        " ░▒▓▒░·    ",
-        "  ░▒░·     "
+    const char* rightWave[5] = {
+        "      ·░▒░",
+        "    ·░▒░▒░",
+        "  ·░▒░▒▓▒░",
+        "   ·░▒░▒░ ",
+        "     ·░▒░ "
     };
-    for (int r = 0; r < 7; ++r) {
+    for (int r = 0; r < 5; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(rightWave[r]);
         for (std::size_t c = 0; c < glyphs.size(); ++c) {
             if (glyphs[c] != " ") {
                 double t = static_cast<double>(c) / static_cast<double>(glyphs.size());
                 Color col = lerp(PURPLE_FAINT, PURPLE_MID, t * 0.65);
-                canvas.setCell(ox + 108 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
+                canvas.setCell(ox + 109 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
             }
         }
     }
 }
 
 void drawShieldLogo(Canvas& canvas, int ox, int oy) {
-    // Shield centered around ox + 16, oy + 3 .. oy + 13
-    const char* shieldRows[9] = {
-        "       ⣀▄▄████▄▄⣀       ",
-        "    ⣠██▓▓▓▓▓▓▓▓▓▓██⣄    ",
-        "   ██▓▓▓░░░░░░░░░░▓▓▓██   ",
-        "   ██▓▓░░░░░░░▄███░▓▓██   ",
-        "   ██▓▓░░░▄██░██▀░░▓▓██   ",
-        "    ██▓▓░░▀████▀░░▓▓██    ",
-        "     ██▓▓▓░░░░░░▓▓▓██     ",
-        "       ▀██▓▓▓▓▓▓██▀       ",
-        "         ▀██████▀         "
+    // Crisp geometric box-line shield + checkmark + glowing ellipse base (9 rows, cols ox+4..ox+28)
+    struct ShieldLine {
+        const char* text;
+        Color color;
     };
 
-    const Color shieldRimTop    = TITLE_TOP;
-    const Color shieldRimBot    = PURPLE_ACCENT;
-    const Color shieldBody      = PURPLE_MID;
-    const Color shieldInterior  = Color{ 28, 12, 58 };
+    // Centered around ox + 16
+    const char* outerLines[9] = {
+        "      ╭────═══────╮      ",
+        "     ╱  ╭───────╮  ╲     ",
+        "    │   │       │   │    ",
+        "    │   │       │   │    ",
+        "    │   │       │   │    ",
+        "     ╲  ╰───────╯  ╱     ",
+        "      ╲           ╱      ",
+        "       ╰──╲   ╱──╯       ",
+        "    ·───═══════───·      "
+    };
 
-    for (int r = 0; r < 9; ++r) {
-        std::vector<std::string> glyphs = splitUtf8Codepoints(shieldRows[r]);
-        double vt = static_cast<double>(r) / 8.0;
-        Color rimColor = lerp(shieldRimTop, shieldRimBot, vt);
-
+    for (int r = 0; r < 8; ++r) {
+        double t = static_cast<double>(r) / 7.0;
+        Color rimColor = lerp(TITLE_TOP, PURPLE_ACCENT, t);
+        std::vector<std::string> glyphs = splitUtf8Codepoints(outerLines[r]);
         for (std::size_t c = 0; c < glyphs.size(); ++c) {
             const std::string& g = glyphs[c];
             if (g == " ") {
                 continue;
             }
-            int gx = ox + 3 + static_cast<int>(c);
-            int gy = oy + 3 + r;
-
-            // Distinguish checkmark interior glyphs vs rim glyphs
-            bool isCheckmark = (r >= 3 && r <= 5 && c >= 10 && c <= 17 && (g == "█" || g == "▄" || g == "▀"));
-            if (isCheckmark) {
-                canvas.setCell(gx, gy, g, TITLE_TOP, shieldInterior, true);
-            } else if (g == "░") {
-                canvas.setCell(gx, gy, "░", PURPLE_DIM, shieldInterior);
-            } else if (g == "▓") {
-                canvas.setCell(gx, gy, "▓", shieldBody, shieldInterior);
-            } else {
-                canvas.setCell(gx, gy, g, rimColor, BG_DARK, true);
-            }
+            bool isInnerFrame = (r >= 1 && r <= 5 && c >= 8 && c <= 16);
+            Color fg = isInnerFrame ? PURPLE_MID : rimColor;
+            canvas.setCell(ox + 4 + static_cast<int>(c), oy + 3 + r, g, fg, BG_DARK, !isInnerFrame);
         }
     }
 
-    // Concentric elliptical rings and glowing base directly underneath the shield
-    canvas.drawText(ox + 9,  oy + 11, "░▒▓", PURPLE_ACCENT, BG_DARK);
-    canvas.drawText(ox + 12, oy + 11, "▀██████▀", TITLE_TOP, BG_DARK, true);
-    canvas.drawText(ox + 20, oy + 11, "▓▒░", PURPLE_ACCENT, BG_DARK);
+    // Crisp bright checkmark inside inner shield (cols ox+13 .. ox+19, rows oy+5 .. oy+7)
+    canvas.drawText(ox + 18, oy + 5, "╱", TITLE_TOP, BG_DARK, true);
+    canvas.drawText(ox + 14, oy + 6, "╲ ╱", TITLE_TOP, BG_DARK, true);
+    canvas.drawText(ox + 15, oy + 7, "╲╱", TITLE_TOP, BG_DARK, true);
 
-    canvas.drawText(ox + 6, oy + 12, "·─══░▒▓", PURPLE_MID, BG_DARK);
-    canvas.drawText(ox + 13, oy + 12, "██████", TITLE_TOP, BG_DARK, true);
-    canvas.drawText(ox + 19, oy + 12, "▓▒░══─·", PURPLE_MID, BG_DARK);
+    // Concentric glowing elliptical base beneath shield
+    canvas.drawText(ox + 11, oy + 10, "░▒▓", PURPLE_MID, BG_DARK);
+    canvas.drawText(ox + 14, oy + 10, "═══", TITLE_TOP, BG_DARK, true);
+    canvas.drawText(ox + 17, oy + 10, "▓▒░", PURPLE_MID, BG_DARK);
 
-    canvas.drawText(ox + 3, oy + 13, "·──════░░░░", PURPLE_DIM, BG_DARK);
-    canvas.drawText(ox + 14, oy + 13, "▒▒▒▒", PURPLE_ACCENT, BG_DARK);
-    canvas.drawText(ox + 18, oy + 13, "░░░░════──·", PURPLE_DIM, BG_DARK);
+    canvas.drawText(ox + 7, oy + 11, "·───════", PURPLE_DIM, BG_DARK);
+    canvas.drawText(ox + 15, oy + 11, "═══", PURPLE_ACCENT, BG_DARK, true);
+    canvas.drawText(ox + 18, oy + 11, "════───·", PURPLE_DIM, BG_DARK);
+
+    (void)outerLines;
 }
 
-void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info, bool compact30) {
-    // 1. Chamfered / notched outer header frame
+void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
+    // Outer chamfered frame: oy + 0 .. oy + 12 (13 rows total)
     canvas.setCell(ox + 0, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 1, ox + 23, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 24, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
 
-    // Notched top center step down to oy + 1
     canvas.setCell(ox + 25, oy + 1, "╲", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 26, ox + 90, oy + 1, "─", PURPLE_ACCENT, BG_DARK);
     canvas.setCell(ox + 91, oy + 1, "╱", PURPLE_PRIMARY, BG_DARK);
 
-    // Top-right tab back at oy + 0
     canvas.setCell(ox + 92, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 93, ox + 118, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 119, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
 
-    // Left and right vertical outer walls
-    int bottomWallRow = compact30 ? 13 : 13;
-    canvas.drawVLine(ox + 0, oy + 1, oy + bottomWallRow, "│", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawVLine(ox + 119, oy + 1, oy + bottomWallRow, "│", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawVLine(ox + 0, oy + 1, oy + 11, "│", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawVLine(ox + 119, oy + 1, oy + 11, "│", PURPLE_PRIMARY, BG_DARK);
 
-    // Bottom edge with notched center drop
-    if (compact30) {
-        canvas.setCell(ox + 0, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
-        canvas.drawHLine(ox + 1, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-        canvas.setCell(ox + 20, oy + 14, "╲", PURPLE_PRIMARY, BG_DARK);
-        canvas.drawHLine(ox + 21, ox + 98, oy + 14, "─", PURPLE_ACCENT, BG_DARK);
-        canvas.setCell(ox + 99, oy + 14, "╱", PURPLE_PRIMARY, BG_DARK);
-        canvas.drawHLine(ox + 100, ox + 118, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-        canvas.setCell(ox + 119, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
-    } else {
-        canvas.setCell(ox + 0, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
-        canvas.drawHLine(ox + 1, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-        canvas.setCell(ox + 20, oy + 14, "╲", PURPLE_PRIMARY, BG_DARK);
-        canvas.drawHLine(ox + 21, ox + 98, oy + 15, "─", PURPLE_ACCENT, BG_DARK);
-        canvas.setCell(ox + 99, oy + 14, "╱", PURPLE_PRIMARY, BG_DARK);
-        canvas.drawHLine(ox + 100, ox + 118, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-        canvas.setCell(ox + 119, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
-    }
+    canvas.setCell(ox + 0, oy + 12, "◥", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 19, oy + 12, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 20, oy + 12, "╲", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 21, ox + 98, oy + 12, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 99, oy + 12, "╱", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 100, ox + 118, oy + 12, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 119, oy + 12, "◤", PURPLE_PRIMARY, BG_DARK);
 
-    // Thin underline beneath top-left dots and top-right version badge
+    // Thin underline beneath dots and version tab
     canvas.drawHLine(ox + 1, ox + 24, oy + 2, "─", PURPLE_DIM, BG_DARK);
     canvas.drawHLine(ox + 92, ox + 118, oy + 2, "─", PURPLE_DIM, BG_DARK);
 
-    // 2. Top-left 3 macOS-style dots
+    // Top-left macOS-style dots
     canvas.setCell(ox + 4, oy + 1, "●", DOT_RED, BG_DARK);
     canvas.setCell(ox + 7, oy + 1, "●", DOT_YELLOW, BG_DARK);
     canvas.setCell(ox + 10, oy + 1, "●", DOT_GREEN, BG_DARK);
 
-    // 3. Top-right slashes + dynamic "ALLCLEAR <version>"
+    // Top-right slashes + dynamic "ALLCLEAR <version>"
     std::string verText = "ALLCLEAR " + info.version;
     int verStartX = ox + 117 - static_cast<int>(verText.size());
     canvas.drawText(verStartX - 5, oy + 1, "///", PURPLE_PRIMARY, BG_DARK, true);
     canvas.drawText(verStartX, oy + 1, verText, LAVENDER, BG_DARK);
 
-    // 4. Faint purple wave/dot edges (behind text) + shield logo + vertical separator
+    // Faint edge wave + crisp shield + vertical separator
     drawHeaderWave(canvas, ox, oy);
     drawShieldLogo(canvas, ox, oy);
-    canvas.drawVLine(ox + 32, oy + 3, oy + 13, "│", PURPLE_MID, BG_DARK);
+    canvas.drawVLine(ox + 32, oy + 3, oy + 11, "│", PURPLE_MID, BG_DARK);
 
-    // 5. Huge wide-letter-spaced block title "A L L C L E A R" with vertical gradient
-    const char* titleRows[6] = {
-        " ▄███▄    ██        ██         ▄█████   ██        ███████    ▄███▄    ██████▄",
-        "██▀ ▀██   ██        ██        ██▀       ██        ██        ██▀ ▀██   ██   ██",
-        "███████   ██        ██        ██        ██        █████▀    ███████   ██████▀",
-        "██   ██   ██        ██        ██        ██        ██        ██   ██   ██  ▀██",
-        "██   ██   ██        ██        ██▄       ██        ██        ██   ██   ██   ██",
-        "██   ██   ███████   ███████    ▀█████   ███████   ███████   ██   ██   ██   ██"
+    // Medium-compact 4-row pixel-perfect block title "A L L C L E A R" (63 cols wide)
+    const char* titleRows[4] = {
+        " ▄███▄   ██     ██      ▄████  ██     █████   ▄███▄   ████▄ ",
+        "██   ██  ██     ██     ██      ██     ██▄▄   ██   ██  ██▄▄█▀",
+        "███████  ██     ██     ██      ██     ██▀▀   ███████  ██ ▀█ ",
+        "██   ██  █████  █████   ▀████  █████  █████  ██   ██  ██  ▀█"
     };
-    for (int r = 0; r < 6; ++r) {
-        double t = static_cast<double>(r) / 5.0;
+    for (int r = 0; r < 4; ++r) {
+        double t = static_cast<double>(r) / 3.0;
         Color rowColor = lerp(TITLE_TOP, TITLE_BOT, t);
-        canvas.drawText(ox + 37, oy + 3 + r, titleRows[r], rowColor, BG_DARK, true);
+        canvas.drawText(ox + 44, oy + 3 + r, titleRows[r], rowColor, BG_DARK, true);
     }
 
-    // 6. Subtitle flanked by horizontal purple lines
-    canvas.drawHLine(ox + 40, ox + 60, oy + 10, "─", PURPLE_MID, BG_DARK);
-    canvas.drawText(ox + 62, oy + 10, "Malware & Virus Scanner", LAVENDER, BG_DARK);
-    canvas.drawHLine(ox + 87, ox + 109, oy + 10, "─", PURPLE_MID, BG_DARK);
+    // Subtitle flanked by horizontal purple lines
+    canvas.drawHLine(ox + 46, ox + 60, oy + 8, "─", PURPLE_MID, BG_DARK);
+    canvas.drawText(ox + 62, oy + 8, "Malware & Virus Scanner", LAVENDER, BG_DARK);
+    canvas.drawHLine(ox + 87, ox + 103, oy + 8, "─", PURPLE_MID, BG_DARK);
 
-    // 7. Dynamic bottom status bar
+    // Bottom dynamic status bar
     std::string sigVal = std::to_string(info.signatures);
     std::string vtVal = info.vt_online ? "[ONLINE]" : "[OFFLINE]";
     Color vtColor = info.vt_online ? NEON_GREEN : DOT_RED;
@@ -488,8 +460,8 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info, boo
         vaultDisplay = "..." + vaultDisplay.substr(vaultDisplay.size() - 21);
     }
 
-    int sx = ox + 37;
-    int sy = oy + 12;
+    int sx = ox + 38;
+    int sy = oy + 10;
     canvas.setCell(sx, sy, "●", PURPLE_PRIMARY, BG_DARK);
     sx += 2;
     canvas.drawText(sx, sy, "Signatures: ", LAVENDER, BG_DARK);
@@ -517,13 +489,11 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info, boo
     canvas.drawText(sx, sy, vaultDisplay, LAVENDER, BG_DARK);
 }
 
-void drawMainMenuPanel(Canvas& canvas, int ox, int oy, bool compact30) {
-    int mTop = compact30 ? (oy + 15) : (oy + 17);
-    int mBot = compact30 ? (oy + 23) : (oy + 26);
-    int promptY = compact30 ? (oy + 25) : (oy + 29);
-    int footerTopY = compact30 ? (oy + 27) : (oy + 32);
+void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
+    // Main Menu Panel: oy + 14 .. oy + 22 (9 rows)
+    int mTop = oy + 14;
+    int mBot = oy + 22;
 
-    // Top-left notched tab containing "»  MAIN MENU"
     canvas.setCell(ox + 0, mTop, "◢", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 1, ox + 33, mTop, "━", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 34, mTop, "◣", PURPLE_PRIMARY, BG_DARK);
@@ -539,28 +509,25 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy, bool compact30) {
     canvas.drawHLine(ox + 1, ox + 118, mBot, "─", PURPLE_ACCENT, BG_DARK);
     canvas.setCell(ox + 119, mBot, "◤", PURPLE_PRIMARY, BG_DARK);
 
-    // Subtle mesh accent in bottom-right of main menu panel
     const char* menuWave[4] = {
-        "         ·░▒░  ",
-        "      ·░▒░▒░   ",
-        "   ·░▒░▒░·     ",
-        " ·░▒░·         "
+        "       ·░▒░ ",
+        "     ·░▒░▒░ ",
+        "   ·░▒░▒░·  ",
+        "  ·░▒░·     "
     };
     for (int r = 0; r < 4; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(menuWave[r]);
         for (std::size_t c = 0; c < glyphs.size(); ++c) {
             if (glyphs[c] != " ") {
-                canvas.setCell(ox + 103 + static_cast<int>(c), mTop + 4 + r, glyphs[c], PURPLE_FAINT, BG_DARK);
+                canvas.setCell(ox + 106 + static_cast<int>(c), mTop + 4 + r, glyphs[c], PURPLE_FAINT, BG_DARK);
             }
         }
     }
 
-    // Tab title and thin horizontal underline
     canvas.drawText(ox + 5, mTop + 1, "»", PURPLE_PRIMARY, BG_DARK, true);
     canvas.drawText(ox + 8, mTop + 1, "MAIN MENU", PURPLE_MENU_HDR, BG_DARK, true);
     canvas.drawHLine(ox + 3, ox + 34, mTop + 2, "─", PURPLE_DIM, BG_DARK);
 
-    // Center vertical divider between menu columns
     canvas.drawVLine(ox + 56, mTop + 3, mBot - 1, "│", PURPLE_MID, BG_DARK);
 
     const char* numbers[4] = { "[1]", "[2]", "[3]", "[4]" };
@@ -577,15 +544,15 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy, bool compact30) {
         "Close the safety checkpoint"
     };
 
-    int itemsStartY = compact30 ? (mTop + 3) : (mTop + 4);
     for (int i = 0; i < 4; ++i) {
-        int rowY = itemsStartY + i;
+        int rowY = mTop + 3 + i;
         canvas.drawText(ox + 7, rowY, numbers[i], NEON_GREEN, BG_DARK, true);
         canvas.drawText(ox + 12, rowY, labels[i], WHITE_TEXT, BG_DARK);
         canvas.drawText(ox + 60, rowY, descriptions[i], LAVENDER, BG_DARK);
     }
 
-    // Prompt line
+    // Prompt line at oy + 24
+    int promptY = oy + 24;
     canvas.drawText(ox + 2, promptY, "❯", PURPLE_PRIMARY, BG_DARK, true);
     canvas.drawText(ox + 4, promptY, "Select an option [1-4]: ", WHITE_TEXT, BG_DARK);
     canvas.setCell(ox + 28, promptY, "█", PURPLE_PRIMARY, BG_DARK);
@@ -593,7 +560,8 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy, bool compact30) {
     gPromptRow1Based = promptY + 1;
     gPromptCol1Based = ox + 29;
 
-    // Footer: bottom-left slanted stripes + line; bottom-right angled italic tab
+    // Footer at oy + 25 .. oy + 27
+    int footerTopY = oy + 25;
     canvas.drawHLine(ox + 0, ox + 22, footerTopY + 1, "─", PURPLE_MID, BG_DARK);
     canvas.setCell(ox + 23, footerTopY + 1, "╲", PURPLE_MID, BG_DARK);
     canvas.drawHLine(ox + 24, ox + 84, footerTopY + 2, "─", PURPLE_MID, BG_DARK);
@@ -698,33 +666,35 @@ void render_banner(const BannerInfo& info) {
     gLastTermCols = ts.cols;
     gLastTermRows = ts.rows;
 
-    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < 30)) {
+    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < DESIGN_HEIGHT)) {
         gCompactFallback = true;
         int w = (ts.cols >= 40) ? ts.cols : 40;
         int h = (ts.rows >= 16) ? ts.rows : 16;
         Canvas canvas(w, h, BG_DARK);
         drawCompactBanner(canvas, w, info);
-        std::string frame = canvas.buildAnsiFrame(true);
+        std::string frame = canvas.buildAnsiFrameRange(0, 6, true);
         frame += "\033[7;1H\033[?25h";
         writeBuffered(frame);
+        gBannerRenderedOnScreen = true;
         return;
     }
 
     gCompactFallback = false;
-    bool compact30 = (ts.rows < DESIGN_HEIGHT);
-    int layoutH = compact30 ? 30 : DESIGN_HEIGHT;
     int renderCols = (ts.cols >= DESIGN_WIDTH) ? ts.cols : DESIGN_WIDTH;
-    int renderRows = (ts.rows >= layoutH) ? ts.rows : layoutH;
+    int renderRows = (ts.rows >= DESIGN_HEIGHT) ? ts.rows : DESIGN_HEIGHT;
     gOffsetX = (renderCols - DESIGN_WIDTH) / 2;
-    gOffsetY = (renderRows - layoutH) / 2;
+    gOffsetY = (renderRows - DESIGN_HEIGHT) / 2;
 
     Canvas canvas(renderCols, renderRows, BG_DARK);
-    drawHeaderPanel(canvas, gOffsetX, gOffsetY, info, compact30);
-    std::string frame = canvas.buildAnsiFrame(true);
+    drawHeaderPanel(canvas, gOffsetX, gOffsetY, info);
+
+    // Clear the full terminal with #05030A and render ONLY rows [0 .. gOffsetY+13)
+    std::string frame = canvas.buildAnsiFrameRange(0, gOffsetY + 13, true);
     std::ostringstream cursorAfter;
-    cursorAfter << "\033[" << (gOffsetY + (compact30 ? 16 : 17)) << ";1H\033[?25h";
+    cursorAfter << "\033[" << (gOffsetY + 14) << ";1H\033[?25h";
     frame += cursorAfter.str();
     writeBuffered(frame);
+    gBannerRenderedOnScreen = true;
 }
 
 void render_main_menu() {
@@ -735,41 +705,50 @@ void render_main_menu() {
 
     BannerInfo activeInfo = gHasBanner ? gCachedBannerInfo : BannerInfo{};
 
-    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < 30)) {
+    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < DESIGN_HEIGHT)) {
         gCompactFallback = true;
         int w = (ts.cols >= 40) ? ts.cols : 40;
         int h = (ts.rows >= 18) ? ts.rows : 18;
         Canvas canvas(w, h, BG_DARK);
-        drawCompactBanner(canvas, w, activeInfo);
+        bool needClear = !gBannerRenderedOnScreen;
+        if (needClear) {
+            drawCompactBanner(canvas, w, activeInfo);
+        }
         drawCompactMenu(canvas, w, h);
-        std::string frame = canvas.buildAnsiFrame(true);
+        std::string frame = canvas.buildAnsiFrameRange(needClear ? 0 : 6, h, needClear);
         std::ostringstream cursorPos;
         cursorPos << "\033[" << gPromptRow1Based << ";" << gPromptCol1Based << "H"
                   << "\033[38;2;243;236;255m\033[48;2;5;3;10m\033[?25h";
         frame += cursorPos.str();
         writeBuffered(frame);
+        gBannerRenderedOnScreen = false;
         return;
     }
 
     gCompactFallback = false;
-    bool compact30 = (ts.rows < DESIGN_HEIGHT);
-    int layoutH = compact30 ? 30 : DESIGN_HEIGHT;
     int renderCols = (ts.cols >= DESIGN_WIDTH) ? ts.cols : DESIGN_WIDTH;
-    int renderRows = (ts.rows >= layoutH) ? ts.rows : layoutH;
+    int renderRows = (ts.rows >= DESIGN_HEIGHT) ? ts.rows : DESIGN_HEIGHT;
     gOffsetX = (renderCols - DESIGN_WIDTH) / 2;
-    gOffsetY = (renderRows - layoutH) / 2;
+    gOffsetY = (renderRows - DESIGN_HEIGHT) / 2;
 
     Canvas canvas(renderCols, renderRows, BG_DARK);
-    drawHeaderPanel(canvas, gOffsetX, gOffsetY, activeInfo, compact30);
-    drawMainMenuPanel(canvas, gOffsetX, gOffsetY, compact30);
+    bool needClear = !gBannerRenderedOnScreen;
+    if (needClear) {
+        drawHeaderPanel(canvas, gOffsetX, gOffsetY, activeInfo);
+    }
+    drawMainMenuPanel(canvas, gOffsetX, gOffsetY);
 
-    std::string frame = canvas.buildAnsiFrame(true);
+    // Draw only menu/prompt/footer rows if banner was already rendered on screen
+    int startRow = needClear ? 0 : (gOffsetY + 13);
+    std::string frame = canvas.buildAnsiFrameRange(startRow, renderRows, needClear);
+
     std::ostringstream cursorPos;
     cursorPos << "\033[" << gPromptRow1Based << ";" << gPromptCol1Based << "H"
               << "\033[38;2;243;236;255m\033[48;2;5;3;10m\033[?25h";
     frame += cursorPos.str();
 
     writeBuffered(frame);
+    gBannerRenderedOnScreen = false;
 }
 
 int prompt_choice() {
@@ -782,7 +761,6 @@ int prompt_choice() {
             return 4;
         }
 
-        // Trim whitespace
         std::size_t start = 0;
         while (start < line.size() && (line[start] == ' ' || line[start] == '\t' || line[start] == '\r')) {
             ++start;
@@ -796,7 +774,7 @@ int prompt_choice() {
         if (trimmed.size() == 1 && trimmed[0] >= '1' && trimmed[0] <= '4') {
             int choice = static_cast<int>(trimmed[0] - '0');
             if (choice == 4) {
-                int exitRow = gCompactFallback ? (gPromptRow1Based + 2) : (gOffsetY + ((gLastTermRows < DESIGN_HEIGHT) ? 30 : DESIGN_HEIGHT));
+                int exitRow = gCompactFallback ? (gPromptRow1Based + 2) : (gOffsetY + DESIGN_HEIGHT);
                 std::ostringstream exitPos;
                 exitPos << "\033[" << exitRow << ";1H\033[0m\n";
                 writeBuffered(exitPos.str());
@@ -806,7 +784,6 @@ int prompt_choice() {
             return choice;
         }
 
-        // Invalid input: re-render prompt line cleanly with short red error and ask again
         int clearWidth = gCompactFallback ? ((gLastTermCols >= 40) ? gLastTermCols - 2 : 38) : 118;
         int promptStartCol = gCompactFallback ? 2 : (gOffsetX + 3);
         std::ostringstream out;
