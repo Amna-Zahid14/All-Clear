@@ -19,6 +19,7 @@ set(SOURCES
     src/core/HybridAsset.h
     src/core/HybridAsset.cpp
     src/core/Checksum.h
+    src/core/Checksum.cpp
     src/core/Verdict.h
     src/core/Verdict.cpp
     src/core/RiskScore.h
@@ -30,8 +31,11 @@ set(SOURCES
     src/scanners/ConcreteScanners.h
     src/scanners/ConcreteScanners.cpp
     src/persistence/SignatureDatabase.h
+    src/persistence/SignatureDatabase.cpp
     src/persistence/ScanHistory.h
+    src/persistence/ScanHistory.cpp
     src/persistence/QuarantineManager.h
+    src/persistence/QuarantineManager.cpp
     src/presentation/ConsoleView.h
     src/presentation/ConsoleView.cpp
     src/presentation/ReportPrinter.h
@@ -43,6 +47,10 @@ set(SOURCES
 add_executable(AllClear ${SOURCES})
 
 target_include_directories(AllClear PRIVATE src)
+
+if(MINGW)
+    target_link_options(AllClear PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
 
 # AddressSanitizer build — enable with:
 #   cmake -DENABLE_ASAN=ON ..
@@ -59,3 +67,56 @@ add_executable(StlOverviewDemo
     src/demo/stl_overview_demo.cpp
 )
 target_include_directories(StlOverviewDemo PRIVATE src)
+
+# Unit test executables (§8.1)
+enable_testing()
+
+add_executable(test_dynamic_array tests/test_dynamic_array.cpp)
+target_include_directories(test_dynamic_array PRIVATE src)
+add_test(NAME DynamicArrayTest COMMAND test_dynamic_array)
+
+add_executable(test_pair tests/test_pair.cpp)
+target_include_directories(test_pair PRIVATE src)
+add_test(NAME PairTest COMMAND test_pair)
+
+add_executable(test_checksum
+    tests/test_checksum.cpp
+    src/core/Checksum.cpp
+    src/core/AppException.cpp
+)
+target_include_directories(test_checksum PRIVATE src)
+add_test(NAME ChecksumTest COMMAND test_checksum)
+
+add_executable(test_signature_database
+    tests/test_signature_database.cpp
+    src/persistence/SignatureDatabase.cpp
+    src/presentation/ReportPrinter.cpp
+    src/core/AppException.cpp
+)
+target_include_directories(test_signature_database PRIVATE src)
+add_test(NAME SignatureDatabaseTest COMMAND test_signature_database)
+
+add_executable(test_scan_history
+    tests/test_scan_history.cpp
+    src/persistence/ScanHistory.cpp
+    src/persistence/QuarantineManager.cpp
+    src/core/Verdict.cpp
+    src/core/AppException.cpp
+)
+target_include_directories(test_scan_history PRIVATE src)
+add_test(NAME ScanHistoryTest COMMAND test_scan_history)
+
+add_executable(test_scanners
+    tests/test_scanners.cpp
+    src/core/FileEntity.cpp
+    src/core/RiskScore.cpp
+    src/core/Verdict.cpp
+    src/core/Checksum.cpp
+    src/core/AppException.cpp
+    src/persistence/SignatureDatabase.cpp
+    src/persistence/ScanHistory.cpp
+    src/scanners/Scanner.cpp
+    src/scanners/ConcreteScanners.cpp
+)
+target_include_directories(test_scanners PRIVATE src)
+add_test(NAME ScannersTest COMMAND test_scanners)
