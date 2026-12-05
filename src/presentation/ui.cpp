@@ -339,24 +339,6 @@ void drawHeaderWave(Canvas& canvas, int ox, int oy) {
     }
 }
 
-void drawMenuWave(Canvas& canvas, int ox, int oy) {
-    // Subtle mesh accent in bottom-right of main menu panel
-    const char* menuWave[4] = {
-        "         ·░▒░  ",
-        "      ·░▒░▒░   ",
-        "   ·░▒░▒░·     ",
-        " ·░▒░·         "
-    };
-    for (int r = 0; r < 4; ++r) {
-        std::vector<std::string> glyphs = splitUtf8Codepoints(menuWave[r]);
-        for (std::size_t c = 0; c < glyphs.size(); ++c) {
-            if (glyphs[c] != " ") {
-                canvas.setCell(ox + 103 + static_cast<int>(c), oy + 22 + r, glyphs[c], PURPLE_FAINT, BG_DARK);
-            }
-        }
-    }
-}
-
 void drawShieldLogo(Canvas& canvas, int ox, int oy) {
     // Shield centered around ox + 16, oy + 3 .. oy + 13
     const char* shieldRows[9] = {
