@@ -86,6 +86,20 @@ FileEntity* createFileEntity(const std::string& name,
     return new DocumentFile(name, path, sizeInBytes);
 }
 
+std::string parentDirectory(const std::string& filePath) {
+    int slashPos = -1;
+    for (int i = static_cast<int>(filePath.size()) - 1; i >= 0; --i) {
+        if (filePath[i] == '/' || filePath[i] == '\\') {
+            slashPos = i;
+            break;
+        }
+    }
+    if (slashPos < 0) {
+        return ".";
+    }
+    return filePath.substr(0, slashPos);
+}
+
 void fillTimestamp(char* dest, int maxLen) {
     std::time_t now = std::time(nullptr);
     std::tm* local = std::localtime(&now);
@@ -124,6 +138,9 @@ FileController::FileController(const std::string& signaturesPath,
     scanners.add(new EntropyScanner());
     scanners.add(new RuleBasedScanner(rulesPath));
     scanners.add(new HistoryTrustScanner(history));
+
+    std::string envFilePath = parentDirectory(signaturesPath) + "/.env";
+    scanners.add(new VirusTotalScanner(VirusTotalScanner::resolveApiKey(envFilePath)));
 }
 
 FileController::~FileController() {
