@@ -1,48 +1,28 @@
-```text
-  +======================================================================+
-  |      _    _     _       ____ _     _____    _    ____                |
-  |     / \  | |   | |     / ___| |   | ____|  / \  |  _ \               |
-  |    / _ \ | |   | |    | |   | |   |  _|   / _ \ | |_) |              |
-  |   / ___ \| |___| |___ | |___| |___| |___ / ___ \|  _ <               |
-  |  /_/   \_\_____|_____| \____|_____|_____/_/   \_\_| \_\              |
-  |                                                                      |
-  |  File Safety Checkpoint  |  Heuristics + SHA-256 + VirusTotal v3     |
-  +======================================================================+
-```
+<div align="center">
+
+![AllClear — Purple Cybersecurity Terminal Dashboard](assets/banner.png)
 
 # AllClear — File Safety Checkpoint
 
-![Language](https://img.shields.io/badge/Language-C%2B%2B17-00599C?style=flat-square&logo=cplusplus)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20CLI-0078D6?style=flat-square&logo=windows)
-![Dependencies](https://img.shields.io/badge/External%20Dependencies-None%20(WinHTTP%20Optional)-2EA44F?style=flat-square)
-![Build](https://img.shields.io/badge/Build-GCC%20%7C%20Dev--C%2B%2B%20%7C%20CMake-informational?style=flat-square)
+**A high-precision C++17 static malware & file safety scanner with a 24-bit truecolor terminal dashboard, pure-C++ FIPS 180-4 SHA-256 virus hash matching, optional VirusTotal v3 reputation lookups, and Windows Explorer right-click integration.**
 
-**AllClear** is a high-precision, zero-external-dependency C++17 file safety checkpoint and static malware scanner. Built around explainable multi-heuristic scoring, pure-C++ FIPS 180-4 SHA-256 virus hash matching, optional VirusTotal v3 API reputation lookups, user-owned policy rules, binary random-access scan history, and Windows Explorer right-click integration, AllClear tells you **why** a file is Clean, Suspicious, or Malicious—instead of giving an opaque yes/no.
+[![Language: C++17](https://img.shields.io/badge/Language-C%2B%2B17-8A2BE2?style=for-the-badge&logo=cplusplus&logoColor=white)](https://isocpp.org/)
+[![Platform: Windows | CLI](https://img.shields.io/badge/Platform-Windows%20%7C%20CLI-7B2FF7?style=for-the-badge&logo=windows&logoColor=white)](#usage--windows-right-click-integration)
+[![Dependencies: Zero External](https://img.shields.io/badge/Dependencies-Zero%20External%20Libs-22FF3A?style=for-the-badge)](#build--compile)
+[![Release: v6.0.0](https://img.shields.io/badge/Release-v6.0.0-A855F7?style=for-the-badge)](https://github.com/Amna-Zahid14/All-Clear/releases)
 
----
+[Features](#key-features) • [Detection Pipeline](#detection-pipeline-11-scanners) • [Build & Compile](#build--compile) • [Usage](#usage--windows-right-click-integration) • [VirusTotal Setup](#virustotal-api-setup) • [Contributors](#developers--contributors)
 
-## Table of Contents
-
-- [Key Features](#key-features)
-- [Detection Pipeline (11 Scanners)](#detection-pipeline-11-scanners)
-- [Project Structure](#project-structure)
-- [Build & Compile](#build--compile)
-  - [1. VS Code / Terminal via GCC (MSYS2 / MinGW-w64)](#1-vs-code--terminal-via-gcc-msys2--mingw-w64)
-  - [2. Embarcadero / Orwell Dev-C++](#2-embarcadero--orwell-dev-c)
-  - [3. CMake](#3-cmake)
-- [Usage & Windows Right-Click Integration](#usage--windows-right-click-integration)
-- [VirusTotal API Setup](#virustotal-api-setup)
-- [Running Unit Tests](#running-unit-tests)
-- [Known Limitations](#known-limitations)
-- [Developers & Contributors](#developers--contributors)
+</div>
 
 ---
 
 ## Key Features
 
-- **Precision-Calibrated Multi-Heuristic Scoring:** Evaluates each file across 11 independent scanners and folds scores via `RiskScore::operator+` into **Clean (`< 30`)**, **Suspicious (`30–70`)**, or **Malicious (`> 70`)**. Legitimate compressed containers (`.pdf`, `.docx`, `.png`, `.jpg`, `.zip`, `.mp4`) and benign `.exe` binaries are handled accurately without false-positive quarantine.
+- **24-Bit Truecolor Terminal UI (`ui.hpp` / `ui.cpp`):** Custom UTF-8 `Canvas` renderer with `#05030A` dark background, `#8A2BE2` / `#7B2FF7` purple borders, vertical gradient `A L L C L E A R` title (`#F3ECFF` → `#8B5CF6`), responsive `120×30+` & compact pane support, and unified `#05030A` Verdict Cards with a 20-segment risk meter.
+- **Precision-Calibrated Multi-Heuristic Scoring:** Evaluates each file across 11 independent scanners and folds scores via `RiskScore::operator+` into **Clean (`< 30`)**, **Suspicious (`30–70`)**, or **Malicious (`> 70`)**. Naturally compressed containers (`.pdf`, `.docx`, `.png`, `.jpg`, `.zip`, `.mp4`) and benign `.exe` binaries are handled accurately without false-positive quarantine.
 - **Pure-C++ SHA-256 Virus Hash Matching:** Computes FIPS 180-4 SHA-256 digests (`Checksum::computeSha256`) natively in C++ with zero external libraries and matches against `signatures.csv`.
-- **Optional VirusTotal v3 Integration:** Queries `https://www.virustotal.com/api/v3/files/<sha256>` via Windows built-in `WinHTTP` (hash-only lookup, never uploads files). Reads `VT_API_KEY` from your environment or gitignored `.env`—falls back silently when offline.
+- **Optional VirusTotal v3 Integration:** Queries `https://www.virustotal.com/api/v3/files/<sha256>` via Windows built-in `WinHTTP` (hash-only lookup—never uploads files). Reads `VT_API_KEY` from your environment or gitignored `.env`, and falls back silently when offline.
 - **User-Owned Policy Rules (`rules.txt`):** Plain-text rule engine (`EXTENSION`, `SIZE`, `ENTROPY`) editable directly by the user.
 - **Random-Access Persistence (`seekg` / `seekp`):**
   - CSV signature database (`SignatureDatabase`) supporting in-place label edits via `seekp`.
@@ -74,6 +54,8 @@
 
 ```text
 All-Clear-/
+├── assets/
+│   └── banner.png                        # README hero banner
 ├── CMakeLists.txt
 ├── README.md
 ├── REPORT.md
@@ -101,7 +83,7 @@ All-Clear-/
 │   ├── presentation/
 │   │   ├── ConsoleView.h / .cpp          # ANSI verdict cards, size formatting, errors
 │   │   ├── ReportPrinter.h / .cpp        # Friend-class formatted signature printer
-│   │   └── ui.hpp / .cpp                 # 24-bit truecolor Canvas UI, shield logo & menu
+│   │   └── ui.hpp / .cpp                 # 24-bit truecolor Canvas UI & menu
 │   ├── platform/
 │   │   └── ContextMenuInstaller.h / .cpp # HKCU Windows right-click shell installer
 │   └── demo/
@@ -130,7 +112,7 @@ No third-party libraries are required. The project uses standard C++17 and the W
 ```powershell
 $env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH
 mkdir build -Force | Out-Null
-g++ -std=c++17 -Wall -Wextra -Isrc `
+g++ -std=c++17 -Wall -Wextra -Isrc -Isrc/presentation `
   src/main.cpp `
   src/core/AppException.cpp `
   src/core/FileEntity.cpp `
@@ -154,41 +136,15 @@ g++ -std=c++17 -Wall -Wextra -Isrc `
 
 **Single-line Command Prompt (`cmd.exe`) / Git Bash:**
 ```bash
-g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/core/AppException.cpp src/core/FileEntity.cpp src/core/HybridAsset.cpp src/core/Checksum.cpp src/core/Verdict.cpp src/core/RiskScore.cpp src/core/FileController.cpp src/scanners/Scanner.cpp src/scanners/ConcreteScanners.cpp src/persistence/SignatureDatabase.cpp src/persistence/ScanHistory.cpp src/persistence/QuarantineManager.cpp src/presentation/ConsoleView.cpp src/presentation/ReportPrinter.cpp src/presentation/ui.cpp src/platform/ContextMenuInstaller.cpp -lwinhttp -static -static-libgcc -static-libstdc++ -o build/AllClear.exe
+g++ -std=c++17 -Wall -Wextra -Isrc -Isrc/presentation src/main.cpp src/core/AppException.cpp src/core/FileEntity.cpp src/core/HybridAsset.cpp src/core/Checksum.cpp src/core/Verdict.cpp src/core/RiskScore.cpp src/core/FileController.cpp src/scanners/Scanner.cpp src/scanners/ConcreteScanners.cpp src/persistence/SignatureDatabase.cpp src/persistence/ScanHistory.cpp src/persistence/QuarantineManager.cpp src/presentation/ConsoleView.cpp src/presentation/ReportPrinter.cpp src/presentation/ui.cpp src/platform/ContextMenuInstaller.cpp -lwinhttp -static -static-libgcc -static-libstdc++ -o build/AllClear.exe
 ```
 
 *(Tip: `-static -static-libgcc -static-libstdc++` ensures `AllClear.exe` runs anywhere from Windows Explorer right-click without needing MinGW DLLs on your global `PATH`.)*
 
-**Optional VS Code `.vscode/tasks.json` (build with `Ctrl + Shift + B`):**
-```json
-{
-  "version": "2.0.0",
-  "tasks": [
-    {
-      "label": "Build AllClear (GCC C++17)",
-      "type": "shell",
-      "command": "g++",
-      "args": [
-        "-std=c++17", "-Wall", "-Wextra", "-Isrc",
-        "src/main.cpp",
-        "src/core/AppException.cpp", "src/core/FileEntity.cpp", "src/core/HybridAsset.cpp",
-        "src/core/Checksum.cpp", "src/core/Verdict.cpp", "src/core/RiskScore.cpp",
-        "src/core/FileController.cpp", "src/scanners/Scanner.cpp", "src/scanners/ConcreteScanners.cpp",
-        "src/persistence/SignatureDatabase.cpp", "src/persistence/ScanHistory.cpp", "src/persistence/QuarantineManager.cpp",
-        "src/presentation/ConsoleView.cpp", "src/presentation/ReportPrinter.cpp", "src/presentation/ui.cpp", "src/platform/ContextMenuInstaller.cpp",
-        "-lwinhttp", "-static", "-static-libgcc", "-static-libstdc++",
-        "-o", "build/AllClear.exe"
-      ],
-      "group": { "kind": "build", "isDefault": true }
-    }
-  ]
-}
-```
-
 ### 2. Embarcadero / Orwell Dev-C++
 
 1. Open Dev-C++ → **File → New → Project → Console Application** (select **C++ Project**).
-2. Remove the default auto-generated `main.cpp` from the project, then right-click the project → **Add to Project** and select all `.cpp` files inside `src/` (excluding `src/demo/stl_overview_demo.cpp`):
+2. Remove the default auto-generated `main.cpp`, then right-click the project → **Add to Project** and select all `.cpp` files inside `src/` (excluding `src/demo/stl_overview_demo.cpp`):
    - `src/main.cpp`
    - `src/core/`: `AppException.cpp`, `Checksum.cpp`, `FileController.cpp`, `FileEntity.cpp`, `HybridAsset.cpp`, `RiskScore.cpp`, `Verdict.cpp`
    - `src/scanners/`: `Scanner.cpp`, `ConcreteScanners.cpp`
@@ -196,8 +152,8 @@ g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/core/AppException.cpp src/co
    - `src/presentation/`: `ConsoleView.cpp`, `ReportPrinter.cpp`, `ui.cpp`
    - `src/platform/`: `ContextMenuInstaller.cpp`
 3. Open **Project → Project Options**:
-   - **Compiler → Settings → Code Generation → Language standard (`-std`)**: select **ISO C++17** (or add `-std=c++17` under **Parameters → C++ compiler**).
-   - **Directories → Include Directories**: add the repository's `src` folder path.
+   - **Compiler → Settings → Code Generation → Language standard (`-std`)**: select **ISO C++17**.
+   - **Directories → Include Directories**: add the repository's `src` and `src/presentation` folder paths.
    - **Parameters → Linker**: add:
      ```text
      -lwinhttp -static -static-libgcc -static-libstdc++
@@ -222,17 +178,17 @@ cmake --build .
 
 ## Terminal Font & Display Requirements
 
-For crisp box borders, braille shield shading, and 24-bit truecolor rendering without glyphs breaking:
+For crisp box borders, UTF-8 glyphs, and 24-bit truecolor rendering:
 
 - Set your **Windows Terminal** profile font to **`JetBrains Mono`** (recommended) or **`Cascadia Mono`**.
-- Adapts automatically to any terminal size: renders the full layout at **`120 x 30`** (standard Windows Terminal) or **`120 x 35+`** (centered), with a clean compact layout for smaller panes.
+- Adapts automatically to any terminal size: renders the full layout at **`120 x 28+`** (standard `120 x 30` Windows Terminal) with a clean compact layout on smaller panes.
 
 ---
 
 ## Usage & Windows Right-Click Integration
 
 ```bash
-# Launch the interactive colored CLI dashboard
+# Launch the interactive 24-bit truecolor CLI dashboard
 ./build/AllClear.exe
 
 # Scan a single file directly
@@ -256,7 +212,7 @@ For crisp box borders, braille shield shading, and 24-bit truecolor rendering wi
 
 ## VirusTotal API Setup
 
-AllClear never hardcodes API keys in source control. Configure your free VirusTotal v3 API key in any of these ways:
+AllClear never hardcodes API keys in source control. Configure your free VirusTotal v3 API key in either way:
 
 1. **Interactive Menu / CLI Flag (Recommended):**
    Run `./build/AllClear.exe --set-vt-key` (or choose **Option 3 → 8** in the menu) and enter your key when prompted. It is saved to `.env` next to the executable (`.env` is ignored by `.gitignore`).
@@ -303,4 +259,4 @@ g++ -std=c++17 -Wall -Wextra -Isrc tests/test_scanners.cpp src/core/FileEntity.c
 | **Umer** | **Project Lead** — `FileEntity` hierarchy, `HybridAsset` diamond inheritance, `Scanner` & `ConcreteScanners` (all heuristic engines & `VirusTotalScanner`), `RiskScore`, `Verdict`, `FileController` |
 | **Rida** | `Signature` & `SignatureDatabase` (CSV CRUD, in-place `seekp`, SHA-256 lookup), `Pair<K, V>`, `RuleBasedScanner` policy config (`rules.txt`, `sample_signatures.csv`) |
 | **Areeba** | `DynamicArray<T>` (Rule-of-Three template), `Checksum` (overloads & FIPS 180-4 SHA-256), `ScanLogEntry` & `ScanHistory` (binary `seekg`/`seekp` CRUD), `QuarantineManager` |
-| **Amna** | `ConsoleView` (ASCII banner & ANSI UI), `ReportPrinter`, `ContextMenuInstaller`, `AppException` hierarchy, interactive `main.cpp` CLI, `stl_overview_demo.cpp`, documentation & UML report |
+| **Amna** | `ui.hpp` / `ui.cpp` (24-bit truecolor Canvas UI), `ConsoleView`, `ReportPrinter`, `ContextMenuInstaller`, `AppException`, interactive `main.cpp` CLI, `stl_overview_demo.cpp`, documentation & UML report |
