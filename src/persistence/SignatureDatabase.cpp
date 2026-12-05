@@ -2,6 +2,7 @@
 //   CRUD on CSV, seekp in-place edit, methods defined outside class (03-Dec,
 //   04-Dec, 10-Dec, 23-Oct)
 #include "SignatureDatabase.h"
+#include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
@@ -25,6 +26,15 @@ std::string trimWhitespace(const std::string& input) {
     return input.substr(start, end - start + 1);
 }
 
+std::string toLowerHex(const std::string& input) {
+    std::string out = trimWhitespace(input);
+    for (int i = 0; i < static_cast<int>(out.size()); ++i) {
+        unsigned char uch = static_cast<unsigned char>(out[i]);
+        out[i] = static_cast<char>(std::tolower(uch));
+    }
+    return out;
+}
+
 std::string padRight(const std::string& text, int width) {
     if (static_cast<int>(text.size()) >= width) {
         return text.substr(0, width);
@@ -38,11 +48,15 @@ std::string padRight(const std::string& text, int width) {
 
 } // namespace
 
-Signature::Signature() : checksum(0), label(""), dateAdded("") {
+Signature::Signature() : checksum(0), label(""), dateAdded(""), sha256("") {
 }
 
 Signature::Signature(long checksum, const std::string& label, const std::string& dateAdded)
-    : checksum(checksum), label(label), dateAdded(dateAdded) {
+    : checksum(checksum), label(label), dateAdded(dateAdded), sha256("") {
+}
+
+Signature::Signature(long checksum, const std::string& label, const std::string& dateAdded, const std::string& sha256)
+    : checksum(checksum), label(label), dateAdded(dateAdded), sha256(toLowerHex(sha256)) {
 }
 
 long Signature::getChecksum() const {
@@ -57,8 +71,15 @@ std::string Signature::getDateAdded() const {
     return dateAdded;
 }
 
+std::string Signature::getSha256() const {
+    return sha256;
+}
+
 std::ostream& operator<<(std::ostream& out, const Signature& sig) {
     out << "[" << sig.checksum << "] " << sig.label << " (added " << sig.dateAdded << ")";
+    if (!sig.sha256.empty()) {
+        out << " [sha256:" << sig.sha256.substr(0, 12) << "...]";
+    }
     return out;
 }
 
@@ -79,7 +100,6 @@ void SignatureDatabase::loadAll() {
         if (trimmed.empty() || trimmed[0] == '#') {
             continue;
         }
-        // Skip header row if present
         if (trimmed.find("checksum,") == 0) {
             continue;
         }
@@ -93,16 +113,25 @@ void SignatureDatabase::loadAll() {
             continue;
         }
 
+        std::size_t comma3 = trimmed.find(',', comma2 + 1);
+
         std::string checksumStr = trimWhitespace(trimmed.substr(0, comma1));
         std::string labelStr = trimWhitespace(trimmed.substr(comma1 + 1, comma2 - comma1 - 1));
-        std::string dateStr = trimWhitespace(trimmed.substr(comma2 + 1));
+        std::string dateStr;
+        std::string hashStr;
+        if (comma3 == std::string::npos) {
+            dateStr = trimWhitespace(trimmed.substr(comma2 + 1));
+        } else {
+            dateStr = trimWhitespace(trimmed.substr(comma2 + 1, comma3 - comma2 - 1));
+            hashStr = toLowerHex(trimmed.substr(comma3 + 1));
+        }
 
-        if (checksumStr.empty()) {
+        if (checksumStr.empty() && hashStr.empty()) {
             continue;
         }
 
         long checksumVal = std::atol(checksumStr.c_str());
-        signatures.add(Signature(checksumVal, labelStr, dateStr));
+        signatures.add(Signature(checksumVal, labelStr, dateStr, hashStr));
     }
 
     in.close();
@@ -114,18 +143,25 @@ void SignatureDatabase::saveAll() {
         throw FileNotFoundException(filePath);
     }
 
-    out << "# AllClear Known-Bad Signature Database (CSV: checksum,label,dateAdded)\n";
+    out << "# AllClear Known-Bad Signature Database (CSV: checksum,label,dateAdded[,sha256])\n";
     for (int i = 0; i < signatures.size(); ++i) {
         const Signature& sig = signatures[i];
         out << sig.getChecksum() << ","
             << padRight(sig.getLabel(), LABEL_SLOT_WIDTH) << ","
-            << sig.getDateAdded() << "\n";
+            << sig.getDateAdded();
+        if (!sig.getSha256().empty()) {
+            out << "," << sig.getSha256();
+        }
+        out << "\n";
     }
     out.close();
 }
 
 void SignatureDatabase::addSignature(const Signature& sig) {
-    if (search(sig.getChecksum()) != nullptr) {
+    if (sig.getChecksum() != 0 && search(sig.getChecksum()) != nullptr) {
+        throw DuplicateSignatureException(sig.getChecksum());
+    }
+    if (!sig.getSha256().empty() && searchByHash(sig.getSha256()) != nullptr) {
         throw DuplicateSignatureException(sig.getChecksum());
     }
     signatures.add(sig);
@@ -169,7 +205,8 @@ void SignatureDatabase::updateSignature(long checksum, const std::string& newLab
     signatures[targetIndex] = Signature(
         checksum,
         newLabel,
-        signatures[targetIndex].getDateAdded()
+        signatures[targetIndex].getDateAdded(),
+        signatures[targetIndex].getSha256()
     );
 
     // Open in binary random-access mode so tellg/seekp byte offsets are exact on Windows.
@@ -223,6 +260,19 @@ void SignatureDatabase::updateSignature(long checksum, const std::string& newLab
 const Signature* SignatureDatabase::search(long checksum) const {
     for (int i = 0; i < signatures.size(); ++i) {
         if (signatures[i].getChecksum() == checksum) {
+            return &signatures[i];
+        }
+    }
+    return nullptr;
+}
+
+const Signature* SignatureDatabase::searchByHash(const std::string& sha256) const {
+    std::string target = toLowerHex(sha256);
+    if (target.empty()) {
+        return nullptr;
+    }
+    for (int i = 0; i < signatures.size(); ++i) {
+        if (!signatures[i].getSha256().empty() && signatures[i].getSha256() == target) {
             return &signatures[i];
         }
     }

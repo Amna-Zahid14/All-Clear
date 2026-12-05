@@ -12,8 +12,9 @@ int main() {
 
     SignatureDatabase db(csvPath);
 
-    // 1. Add signatures and persist via saveAll()
-    db.addSignature(Signature(1862580046L, "EICAR-Test-File", "2026-12-01"));
+    // 1. Add signatures (with optional SHA-256 hash) and persist via saveAll()
+    db.addSignature(Signature(1862580046L, "EICAR-Test-File", "2026-12-01",
+                              "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"));
     db.addSignature(Signature(987654321L, "Trojan.Dropper.Sample", "2026-12-02"));
     assert(db.getCount() == 2);
 
@@ -36,6 +37,11 @@ int main() {
     assert(found != nullptr);
     assert(found->getLabel() == "Trojan.Dropper.Updated");
     assert(reloaded.search(111111L) == nullptr);
+
+    // SHA-256 hash search (case-insensitive)
+    const Signature* hashFound = reloaded.searchByHash("275A021BBFB6489E54D471899F7DB9D1663FC695EC2FE2A2C4538AABF651FD0F");
+    assert(hashFound != nullptr);
+    assert(hashFound->getLabel() == "EICAR-Test-File");
 
     // 4. Friend function operator<< and friend class ReportPrinter
     std::ostringstream oss;

@@ -1,4 +1,3 @@
-# AllClear Known-Bad Signature Database (CSV: checksum,label,dateAdded)
-# Lines beginning with # are comments. You can add or edit entries directly.
-# EICAR standard antivirus test string checksum:
-1862580046,EICAR-Standard-Antivirus-Test-File              ,2026-12-01
+# AllClear Known-Bad Signature Database (CSV: checksum,label,dateAdded[,sha256])
+# Lines beginning with # are comments. You can add checksums or 64-char SHA-256 virus hashes.
+1862580046,EICAR-Standard-Antivirus-Test-File              ,2026-12-01,275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f
