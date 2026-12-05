@@ -122,6 +122,25 @@ void ensureDefaultConfigFiles(const std::string& signaturesPath, const std::stri
     }
 }
 
+std::string cleanUserPath(const std::string& rawInput) {
+    int start = 0;
+    int end = static_cast<int>(rawInput.size()) - 1;
+    while (start <= end && (rawInput[start] == ' ' || rawInput[start] == '\t' || rawInput[start] == '\r')) {
+        ++start;
+    }
+    while (end >= start && (rawInput[end] == ' ' || rawInput[end] == '\t' || rawInput[end] == '\r')) {
+        --end;
+    }
+    if (start > end) {
+        return "";
+    }
+    std::string trimmed = rawInput.substr(start, end - start + 1);
+    if (trimmed.size() >= 2 && trimmed[0] == '"' && trimmed[trimmed.size() - 1] == '"') {
+        trimmed = trimmed.substr(1, trimmed.size() - 2);
+    }
+    return trimmed;
+}
+
 bool isHexSha256(const std::string& text) {
     if (text.size() != 64) {
         return false;
@@ -156,25 +175,6 @@ void promptAndSaveVirusTotalKey(const std::string& envPath) {
     envOut << "VT_API_KEY=" << apiKey << "\n";
     envOut.close();
     std::cout << "[+] Saved VirusTotal API key to " << envPath << " (excluded from Git via .gitignore).\n";
-}
-
-std::string cleanUserPath(const std::string& rawInput) {
-    int start = 0;
-    int end = static_cast<int>(rawInput.size()) - 1;
-    while (start <= end && (rawInput[start] == ' ' || rawInput[start] == '\t' || rawInput[start] == '\r')) {
-        ++start;
-    }
-    while (end >= start && (rawInput[end] == ' ' || rawInput[end] == '\t' || rawInput[end] == '\r')) {
-        --end;
-    }
-    if (start > end) {
-        return "";
-    }
-    std::string trimmed = rawInput.substr(start, end - start + 1);
-    if (trimmed.size() >= 2 && trimmed[0] == '"' && trimmed[trimmed.size() - 1] == '"') {
-        trimmed = trimmed.substr(1, trimmed.size() - 2);
-    }
-    return trimmed;
 }
 
 std::string currentDateIso() {
