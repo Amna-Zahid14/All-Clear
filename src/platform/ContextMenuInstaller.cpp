@@ -7,29 +7,51 @@
 #ifdef _WIN32
 #include <windows.h>
 
+namespace {
+
+std::string resolveExecutablePath(const std::string& fallbackPath) {
+    char modulePath[MAX_PATH];
+    DWORD len = GetModuleFileNameA(NULL, modulePath, MAX_PATH);
+    if (len > 0 && len < MAX_PATH) {
+        return std::string(modulePath, len);
+    }
+    return fallbackPath;
+}
+
+} // namespace
+
 void ContextMenuInstaller::install(const std::string& exePath) {
+    // Resolve absolute executable path so right-clicking from any Explorer folder works.
+    std::string absoluteExePath = resolveExecutablePath(exePath);
     const char* subkey = "Software\\Classes\\*\\shell\\ScanWithAllClear";
     const char* cmdSubkey = "Software\\Classes\\*\\shell\\ScanWithAllClear\\command";
 
     HKEY hKey = NULL;
     LONG res = RegCreateKeyExA(HKEY_CURRENT_USER, subkey, 0, NULL,
-                              REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hKey, NULL);
+                               REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hKey, NULL);
     if (res == ERROR_SUCCESS) {
         const char* menuName = "Scan with AllClear";
-        RegSetValueExA(hKey, NULL, 0, REG_SZ, (const BYTE*)menuName, static_cast<DWORD>(strlen(menuName) + 1));
+        RegSetValueExA(hKey, NULL, 0, REG_SZ,
+                       reinterpret_cast<const BYTE*>(menuName),
+                       static_cast<DWORD>(std::strlen(menuName) + 1));
 
-        std::string iconVal = "\"" + exePath + "\",0";
-        RegSetValueExA(hKey, "Icon", 0, REG_SZ, (const BYTE*)iconVal.c_str(), static_cast<DWORD>(iconVal.length() + 1));
+        std::string iconVal = "\"" + absoluteExePath + "\",0";
+        RegSetValueExA(hKey, "Icon", 0, REG_SZ,
+                       reinterpret_cast<const BYTE*>(iconVal.c_str()),
+                       static_cast<DWORD>(iconVal.length() + 1));
         RegCloseKey(hKey);
 
         HKEY hCmdKey = NULL;
         res = RegCreateKeyExA(HKEY_CURRENT_USER, cmdSubkey, 0, NULL,
-                             REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hCmdKey, NULL);
+                              REG_OPTION_NON_VOLATILE, KEY_WRITE, NULL, &hCmdKey, NULL);
         if (res == ERROR_SUCCESS) {
-            std::string cmdVal = "\"" + exePath + "\" \"%1\" --paused";
-            RegSetValueExA(hCmdKey, NULL, 0, REG_SZ, (const BYTE*)cmdVal.c_str(), static_cast<DWORD>(cmdVal.length() + 1));
+            std::string cmdVal = "\"" + absoluteExePath + "\" \"%1\" --paused";
+            RegSetValueExA(hCmdKey, NULL, 0, REG_SZ,
+                           reinterpret_cast<const BYTE*>(cmdVal.c_str()),
+                           static_cast<DWORD>(cmdVal.length() + 1));
             RegCloseKey(hCmdKey);
             std::cout << "[+] Successfully registered Windows context menu: 'Scan with AllClear'\n";
+            std::cout << "    Command: " << cmdVal << "\n";
             std::cout << "    Right-click any file in Windows Explorer to scan it.\n";
             return;
         }
