@@ -75,13 +75,13 @@ void ConsoleView::printBanner() {
 
     std::cout << "\n"
               << cyan << "  +======================================================================+\n" << reset
-              << cyan << "  | " << boldCyan << "     _    _     _       ____ _     _____    _    ____               " << cyan << "|\n" << reset
-              << cyan << "  | " << boldCyan << "    / \\  | |   | |     / ___| |   | ____|  / \\  |  _ \\              " << cyan << "|\n" << reset
-              << cyan << "  | " << boldCyan << "   / _ \\ | |   | |    | |   | |   |  _|   / _ \\ | |_) |             " << cyan << "|\n" << reset
-              << cyan << "  | " << boldCyan << "  / ___ \\| |___| |___ | |___| |___| |___ / ___ \\|  _ <              " << cyan << "|\n" << reset
-              << cyan << "  | " << boldCyan << " /_/   \\_\\_____|_____| \\____|_____|_____/_/   \\_\\_| \\_\\             " << cyan << "|\n" << reset
-              << cyan << "  | " << dim  << "                                                                      " << cyan << "|\n" << reset
-              << cyan << "  | " << yellow << "  File Safety Checkpoint  " << dim << "|" << yellow << "  Heuristics + SHA-256 + VirusTotal v3    " << cyan << "|\n" << reset
+              << cyan << "  |" << boldCyan << "      _    _     _       ____ _     _____    _    ____                " << cyan << "|\n" << reset
+              << cyan << "  |" << boldCyan << "     / \\  | |   | |     / ___| |   | ____|  / \\  |  _ \\               " << cyan << "|\n" << reset
+              << cyan << "  |" << boldCyan << "    / _ \\ | |   | |    | |   | |   |  _|   / _ \\ | |_) |              " << cyan << "|\n" << reset
+              << cyan << "  |" << boldCyan << "   / ___ \\| |___| |___ | |___| |___| |___ / ___ \\|  _ <               " << cyan << "|\n" << reset
+              << cyan << "  |" << boldCyan << "  /_/   \\_\\_____|_____| \\____|_____|_____/_/   \\_\\_| \\_\\              " << cyan << "|\n" << reset
+              << cyan << "  |" << dim  << "                                                                      " << cyan << "|\n" << reset
+              << cyan << "  |" << yellow << "   File Safety Checkpoint  " << dim << "|" << yellow << "  Heuristics + SHA-256 + VirusTotal v3    " << cyan << "|\n" << reset
               << cyan << "  +======================================================================+\n" << reset;
 }
 
@@ -109,12 +109,12 @@ void ConsoleView::printMenu() const {
 
     std::cout << "\n"
               << cyan << "  +----------------------------------------------------------------------+\n" << reset
-              << cyan << "  | " << bold << "MAIN MENU                                                             " << cyan << "|\n" << reset
+              << cyan << "  | " << bold << "MAIN MENU                                                            " << cyan << "|\n" << reset
               << cyan << "  +----------------------------------------------------------------------+\n" << reset
-              << cyan << "  |  " << green << "[1]" << reset << " Scan a File               " << dim << "Deep heuristic + SHA-256 + VT check  " << cyan << "|\n" << reset
-              << cyan << "  |  " << green << "[2]" << reset << " Scan History & Override   " << dim << "Review past scans or flip verdict    " << cyan << "|\n" << reset
-              << cyan << "  |  " << green << "[3]" << reset << " Threat Intel & Settings   " << dim << "Signatures, rules, VT key, Explorer  " << cyan << "|\n" << reset
-              << cyan << "  |  " << yellow << "[4]" << reset << " Exit AllClear             " << dim << "Close the safety checkpoint          " << cyan << "|\n" << reset
+              << cyan << "  |  " << green << "[1]" << reset << " Scan a File               " << dim << "Deep heuristic + SHA-256 + VT check   " << cyan << "|\n" << reset
+              << cyan << "  |  " << green << "[2]" << reset << " Scan History & Override   " << dim << "Review past scans or flip verdict     " << cyan << "|\n" << reset
+              << cyan << "  |  " << green << "[3]" << reset << " Threat Intel & Settings   " << dim << "Signatures, rules, VT key, Explorer   " << cyan << "|\n" << reset
+              << cyan << "  |  " << yellow << "[4]" << reset << " Exit AllClear             " << dim << "Close the safety checkpoint           " << cyan << "|\n" << reset
               << cyan << "  +----------------------------------------------------------------------+\n" << reset
               << bold << "  Select an option [1-4]: " << reset;
 }
