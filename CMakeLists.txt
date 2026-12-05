@@ -48,6 +48,10 @@ add_executable(AllClear ${SOURCES})
 
 target_include_directories(AllClear PRIVATE src)
 
+if(WIN32)
+    target_link_libraries(AllClear PRIVATE winhttp)
+endif()
+
 if(MINGW)
     target_link_options(AllClear PRIVATE -static -static-libgcc -static-libstdc++)
 endif()
@@ -119,4 +123,7 @@ add_executable(test_scanners
     src/scanners/ConcreteScanners.cpp
 )
 target_include_directories(test_scanners PRIVATE src)
+if(WIN32)
+    target_link_libraries(test_scanners PRIVATE winhttp)
+endif()
 add_test(NAME ScannersTest COMMAND test_scanners)

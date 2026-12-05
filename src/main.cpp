@@ -20,6 +20,7 @@
 #include "platform/ContextMenuInstaller.h"
 #include "presentation/ConsoleView.h"
 #include "presentation/ReportPrinter.h"
+#include "scanners/ConcreteScanners.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -97,9 +98,9 @@ void ensureDefaultConfigFiles(const std::string& signaturesPath, const std::stri
     if (!fileExistsOnDisk(signaturesPath)) {
         std::ofstream sigOut(signaturesPath.c_str());
         if (sigOut.is_open()) {
-            sigOut << "# AllClear Known-Bad Signature Database (CSV: checksum,label,dateAdded)\n";
-            sigOut << "# Lines beginning with # are comments. You can add or edit entries directly.\n";
-            sigOut << "1862580046,EICAR-Standard-Antivirus-Test-File              ,2026-12-01\n";
+            sigOut << "# AllClear Known-Bad Signature Database (CSV: checksum,label,dateAdded[,sha256])\n";
+            sigOut << "# Lines beginning with # are comments. You can add checksums or 64-char SHA-256 hashes.\n";
+            sigOut << "1862580046,EICAR-Standard-Antivirus-Test-File              ,2026-12-01,275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f\n";
             sigOut.close();
         }
     }
@@ -115,10 +116,46 @@ void ensureDefaultConfigFiles(const std::string& signaturesPath, const std::stri
             rulesOut << "#   ENTROPY > <0.0-8.0> <BLOCK|WARN>\n";
             rulesOut << "EXTENSION .scr BLOCK\n";
             rulesOut << "SIZE > 50MB WARN\n";
-            rulesOut << "ENTROPY > 7.5 WARN\n";
+            rulesOut << "ENTROPY > 7.8 WARN\n";
             rulesOut.close();
         }
     }
+}
+
+bool isHexSha256(const std::string& text) {
+    if (text.size() != 64) {
+        return false;
+    }
+    for (int i = 0; i < 64; ++i) {
+        char c = text[i];
+        bool isHex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if (!isHex) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void promptAndSaveVirusTotalKey(const std::string& envPath) {
+    std::string existingKey = VirusTotalScanner::resolveApiKey(envPath);
+    std::cout << "\nVirusTotal status: " << (existingKey.empty() ? "Not configured (offline heuristics only)" : "API key configured") << "\n";
+    std::cout << "Enter VirusTotal API key (leave empty to cancel): ";
+    std::string apiKey;
+    std::getline(std::cin, apiKey);
+    apiKey = cleanUserPath(apiKey);
+    if (apiKey.empty()) {
+        std::cout << "Cancelled — VirusTotal configuration unchanged.\n";
+        return;
+    }
+
+    std::ofstream envOut(envPath.c_str(), std::ios::trunc);
+    if (!envOut.is_open()) {
+        std::cout << "[-] Could not write " << envPath << "\n";
+        return;
+    }
+    envOut << "VT_API_KEY=" << apiKey << "\n";
+    envOut.close();
+    std::cout << "[+] Saved VirusTotal API key to " << envPath << " (excluded from Git via .gitignore).\n";
 }
 
 std::string cleanUserPath(const std::string& rawInput) {
@@ -235,6 +272,7 @@ void handleScanHistoryMenu(const std::string& historyPath, const ConsoleView& vi
 
 void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
                                   const std::string& rulesPath,
+                                  const std::string& envPath,
                                   const ConsoleView& view) {
     SignatureDatabase db(signaturesPath);
     try {
@@ -244,15 +282,17 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
         return;
     }
 
-    std::cout << "\n--- Signatures & Policy Rules ---\n";
-    std::cout << "  Loaded signatures: " << db.getCount() << "\n";
+    std::cout << "\n--- Signatures, Virus Hashes & Policy Rules ---\n";
+    std::cout << "  Loaded signatures: " << db.getCount()
+              << " | VirusTotal: " << (VirusTotalScanner::resolveApiKey(envPath).empty() ? "Disabled" : "Enabled") << "\n";
     std::cout << "  1) List all signatures\n";
-    std::cout << "  2) Add signature (from file checksum or manual)\n";
+    std::cout << "  2) Add signature (from file, SHA-256 hash, or checksum)\n";
     std::cout << "  3) Update signature label (in-place seekp)\n";
     std::cout << "  4) Remove signature\n";
-    std::cout << "  5) Search signature by checksum\n";
+    std::cout << "  5) Search signature by checksum or SHA-256\n";
     std::cout << "  6) View rules.txt\n";
     std::cout << "  7) Add rule to rules.txt\n";
+    std::cout << "  8) Enter VirusTotal API key (saved locally to .env)\n";
     std::cout << "  0) Back to main menu\n";
     std::cout << "Choice: ";
 
@@ -279,13 +319,22 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
                     continue;
                 }
                 long sumVal = std::atol(line.substr(0, comma1).c_str());
-                const Signature* sig = db.search(sumVal);
+                const Signature* sig = nullptr;
+                if (sumVal != 0) {
+                    sig = db.search(sumVal);
+                } else {
+                    std::size_t comma2 = line.find(',', comma1 + 1);
+                    std::size_t comma3 = (comma2 != std::string::npos) ? line.find(',', comma2 + 1) : std::string::npos;
+                    if (comma3 != std::string::npos) {
+                        sig = db.searchByHash(line.substr(comma3 + 1));
+                    }
+                }
                 if (sig != nullptr) {
                     printer.printFormatted(*sig);
                 }
             }
         } else if (subChoice == 2) {
-            std::cout << "Enter file path to fingerprint (or numeric checksum): ";
+            std::cout << "Enter file path, 64-char SHA-256 hash, or numeric checksum: ";
             std::string input;
             std::getline(std::cin, input);
             input = cleanUserPath(input);
@@ -294,6 +343,7 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
             }
 
             long checksumVal = 0;
+            std::string sha256Val = "";
             bool isAllDigits = true;
             for (int i = 0; i < static_cast<int>(input.size()); ++i) {
                 if (input[i] < '0' || input[i] > '9') {
@@ -302,11 +352,15 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
                 }
             }
 
-            if (isAllDigits) {
+            if (isHexSha256(input)) {
+                sha256Val = input;
+            } else if (isAllDigits) {
                 checksumVal = std::atol(input.c_str());
             } else {
                 checksumVal = Checksum::compute(input);
+                sha256Val = Checksum::computeSha256(input);
                 std::cout << "Computed checksum: " << checksumVal << "\n";
+                std::cout << "Computed SHA-256 : " << sha256Val << "\n";
             }
 
             std::cout << "Enter threat label (no commas): ";
@@ -316,7 +370,7 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
                 label = "User-Flagged-Threat";
             }
 
-            db.addSignature(Signature(checksumVal, label, currentDateIso()));
+            db.addSignature(Signature(checksumVal, label, currentDateIso(), sha256Val));
             std::cout << "[+] Signature added to " << signaturesPath << ".\n";
         } else if (subChoice == 3) {
             std::cout << "Enter checksum to update: ";
@@ -345,17 +399,15 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
             db.removeSignature(sumVal);
             std::cout << "[+] Removed signature " << sumVal << ".\n";
         } else if (subChoice == 5) {
-            std::cout << "Enter checksum to search: ";
-            long sumVal = 0;
-            if (!(std::cin >> sumVal)) {
-                std::cin.clear();
-                std::string discard;
-                std::getline(std::cin, discard);
-                return;
-            }
-            const Signature* sig = db.search(sumVal);
+            std::cout << "Enter checksum or 64-char SHA-256 hash to search: ";
+            std::string query;
+            std::getline(std::cin, query);
+            query = cleanUserPath(query);
+            const Signature* sig = isHexSha256(query)
+                ? db.searchByHash(query)
+                : db.search(std::atol(query.c_str()));
             if (sig == nullptr) {
-                std::cout << "No signature found for checksum " << sumVal << ".\n";
+                std::cout << "No signature found for query: " << query << ".\n";
             } else {
                 std::cout << "Found: " << *sig << "\n";
             }
@@ -378,6 +430,8 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
                     std::cout << "[+] Rule appended to " << rulesPath << ".\n";
                 }
             }
+        } else if (subChoice == 8) {
+            promptAndSaveVirusTotalKey(envPath);
         }
     } catch (const AppException& ex) {
         view.printError(ex);
@@ -397,6 +451,7 @@ int main(int argc, char* argv[]) {
     std::string historyPath = appDir + "/history.dat";
     std::string quarantineFolder = appDir + "/quarantine";
     std::string rulesPath = appDir + "/rules.txt";
+    std::string envPath = appDir + "/.env";
 
     ensureDefaultConfigFiles(signaturesPath, rulesPath);
 
@@ -414,6 +469,10 @@ int main(int argc, char* argv[]) {
                     ContextMenuInstaller::uninstall();
                     return 0;
                 }
+                if (arg == "--set-vt-key") {
+                    promptAndSaveVirusTotalKey(envPath);
+                    return 0;
+                }
                 if (arg == "--demo-hybrid") {
                     runHybridAssetDemo();
                     return 0;
@@ -427,6 +486,12 @@ int main(int argc, char* argv[]) {
 
             if (!targetPath.empty()) {
                 std::cout << "\n[AllClear] Inspecting: " << targetPath << "\n";
+                try {
+                    std::string sha = Checksum::computeSha256(targetPath);
+                    std::cout << "[AllClear] SHA-256: " << sha << "\n";
+                } catch (const AppException&) {
+                    // Let FileController throw the primary file-open exception cleanly.
+                }
                 FileController controller(signaturesPath, historyPath, quarantineFolder, rulesPath);
                 Verdict verdict = controller.processFile(targetPath);
                 if (verdict.getLevel() == VerdictLevel::Malicious) {
@@ -464,6 +529,10 @@ int main(int argc, char* argv[]) {
                 }
 
                 try {
+                    try {
+                        std::cout << "[AllClear] SHA-256: " << Checksum::computeSha256(filePath) << "\n";
+                    } catch (const AppException&) {
+                    }
                     FileController controller(signaturesPath, historyPath, quarantineFolder, rulesPath);
                     Verdict verdict = controller.processFile(filePath);
                     if (verdict.getLevel() == VerdictLevel::Malicious) {
@@ -476,7 +545,7 @@ int main(int argc, char* argv[]) {
             } else if (choice == 2) {
                 handleScanHistoryMenu(historyPath, view);
             } else if (choice == 3) {
-                handleSignaturesAndRulesMenu(signaturesPath, rulesPath, view);
+                handleSignaturesAndRulesMenu(signaturesPath, rulesPath, envPath, view);
             } else if (choice == 4) {
                 std::cout << "\nExiting AllClear. Stay safe!\n";
             } else {

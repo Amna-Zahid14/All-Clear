@@ -5,6 +5,11 @@ build/
 *.o
 *.a
 
+# Secrets & local environment config — never commit API keys
+.env
+*.env
+*.key
+
 # Runtime-generated data files — commit the sample files instead (§11)
 scan_history.dat
 quarantine/
