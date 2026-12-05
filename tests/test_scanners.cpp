@@ -1,4 +1,6 @@
 #include <cassert>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include "../src/core/DynamicArray.h"
@@ -23,10 +25,10 @@ static void setRawContent(RawFileData& raw, const std::string& name, const std::
 }
 
 int main() {
-    // 1. Plain clean .txt baseline
-    DocumentFile cleanDoc("notes.txt", "notes.txt", 12);
+    // 1. Plain clean .txt baseline (even with horizontal '====' divider lines)
+    DocumentFile cleanDoc("notes.txt", "notes.txt", 90);
     RawFileData cleanRaw;
-    setRawContent(cleanRaw, "notes.txt", "Hello world.");
+    setRawContent(cleanRaw, "notes.txt", "Hello world.\n" + std::string(70, '='));
 
     ExtensionScanner extScanner;
     MagicNumberScanner magicScanner;
@@ -34,6 +36,7 @@ int main() {
     UnicodeRTLOScanner rtloScanner;
     EncodedPayloadScanner encodedScanner;
     AutoRunTriggerScanner autoRunScanner;
+    EntropyScanner entropyScanner;
 
     assert(extScanner.evaluate(cleanDoc, cleanRaw).getTotalPoints() == 0);
     assert(magicScanner.evaluate(cleanDoc, cleanRaw).getTotalPoints() == 0);
@@ -41,6 +44,7 @@ int main() {
     assert(rtloScanner.evaluate(cleanDoc, cleanRaw).getTotalPoints() == 0);
     assert(encodedScanner.evaluate(cleanDoc, cleanRaw).getTotalPoints() == 0);
     assert(autoRunScanner.evaluate(cleanDoc, cleanRaw).getTotalPoints() == 0);
+    assert(entropyScanner.evaluate(cleanDoc, cleanRaw).getTotalPoints() == 0);
 
     // 2. MagicNumberScanner: invoice.pdf with MZ executable header
     PdfDocumentFile spoofedPdf("invoice.pdf", "invoice.pdf", 4);
@@ -74,7 +78,30 @@ int main() {
     setRawContent(b64Raw, "payload.txt", b64);
     assert(encodedScanner.evaluate(cleanDoc, b64Raw).getTotalPoints() > 0);
 
-    // 7. Runtime polymorphism through Scanner* array
+    // 7. EntropyScanner: uniform 256-byte distribution -> Shannon entropy == 8.0 > 7.2
+    std::string highEntropyBytes;
+    for (int i = 0; i < 256; ++i) {
+        highEntropyBytes += static_cast<char>(i);
+    }
+    DocumentFile packedFile("packed.bin", "packed.bin", 256);
+    RawFileData highEntRaw;
+    setRawContent(highEntRaw, "packed.bin", highEntropyBytes);
+    assert(entropyScanner.evaluate(packedFile, highEntRaw).getTotalPoints() > 0);
+
+    // 8. RuleBasedScanner: EXTENSION .scr BLOCK
+    const std::string tmpRules = "build/test_rules.txt";
+    {
+        std::ofstream rOut(tmpRules.c_str());
+        rOut << "# Comment line\nEXTENSION .scr BLOCK\n";
+    }
+    RuleBasedScanner ruleScanner(tmpRules);
+    ExecutableFile scrFile("screensaver.scr", "screensaver.scr", 10);
+    RawFileData scrRaw;
+    setRawContent(scrRaw, "screensaver.scr", "dummy");
+    assert(ruleScanner.evaluate(scrFile, scrRaw).getTotalPoints() >= 80);
+    std::remove(tmpRules.c_str());
+
+    // 9. Runtime polymorphism through Scanner* array
     DynamicArray<Scanner*> polyScanners;
     polyScanners.add(new ExtensionScanner());
     polyScanners.add(new AutoRunTriggerScanner());
