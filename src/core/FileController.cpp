@@ -119,14 +119,20 @@ Verdict FileController::processFile(const std::string& path) {
 
     std::streampos endPos = in.tellg();
     long sizeInBytes = static_cast<long>(endPos);
+    if (sizeInBytes <= 0) {
+        in.close();
+        throw InvalidRecordException("File is empty (0 bytes) or unreadable: " + path);
+    }
     in.seekg(0, std::ios::beg);
 
     RawFileData raw;
     raw.fileName = extractFileName(path);
     raw.length = static_cast<int>(sizeInBytes);
-    if (raw.length > 0) {
-        raw.buffer = new char[raw.length];
-        in.read(raw.buffer, raw.length);
+    raw.buffer = new char[raw.length];
+    in.read(raw.buffer, raw.length);
+    if (in.fail() && !in.eof()) {
+        in.close();
+        throw FileNotFoundException("Unable to read bytes from file: " + path);
     }
     in.close();
 

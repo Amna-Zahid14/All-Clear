@@ -34,11 +34,18 @@ RiskScore RiskScore::operator+(const RiskScore& other) const {
 }
 
 Verdict RiskScore::classify() const {
+    int clampedScore = totalPoints;
+    if (clampedScore < 0) {
+        clampedScore = 0;
+    } else if (clampedScore > 100) {
+        clampedScore = 100;
+    }
+
     if (totalPoints > 70) {
-        return Verdict(VerdictLevel::Malicious, totalPoints);
+        return Verdict(VerdictLevel::Malicious, clampedScore);
     }
     if (totalPoints >= 30) {
-        return Verdict(VerdictLevel::Suspicious, totalPoints);
+        return Verdict(VerdictLevel::Suspicious, clampedScore);
     }
-    return Verdict(VerdictLevel::Clean, totalPoints);
+    return Verdict(VerdictLevel::Clean, clampedScore);
 }
