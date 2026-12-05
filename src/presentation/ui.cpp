@@ -297,7 +297,7 @@ int gLastTermCols = DESIGN_WIDTH;
 int gLastTermRows = DESIGN_HEIGHT;
 bool gLayoutTooSmall = false;
 
-void drawWaveBackground(Canvas& canvas, int ox, int oy) {
+void drawHeaderWave(Canvas& canvas, int ox, int oy) {
     // Faint purple wave/dot mesh on far-left and far-right edges of header
     const char* leftWave[5] = {
         "░·        ",
@@ -317,13 +317,13 @@ void drawWaveBackground(Canvas& canvas, int ox, int oy) {
     }
 
     const char* rightWave[7] = {
-        "            ·░▒░  ",
-        "         ·░▒░▒░   ",
-        "      ·░▒░▒▓▒░    ",
-        "   ·░▒░▒▓▒░·      ",
-        "·░▒░▒▓▒░·         ",
-        " ░▒▓▒░·     ·░▒░  ",
-        "  ░▒░·       ·░▒░ "
+        "            ·░▒░ ",
+        "         ·░▒░▒░  ",
+        "      ·░▒░▒▓▒░   ",
+        "   ·░▒░▒▓▒░·     ",
+        "·░▒░▒▓▒░·        ",
+        " ░▒▓▒░·    ·░▒░  ",
+        "  ░▒░·      ·░▒░ "
     };
     for (int r = 0; r < 7; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(rightWave[r]);
@@ -331,23 +331,25 @@ void drawWaveBackground(Canvas& canvas, int ox, int oy) {
             if (glyphs[c] != " ") {
                 double t = static_cast<double>(c) / static_cast<double>(glyphs.size());
                 Color col = lerp(PURPLE_FAINT, PURPLE_MID, t * 0.65);
-                canvas.setCell(ox + 100 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
+                canvas.setCell(ox + 101 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
             }
         }
     }
+}
 
+void drawMenuWave(Canvas& canvas, int ox, int oy) {
     // Subtle mesh accent in bottom-right of main menu panel
     const char* menuWave[4] = {
-        "          ·░▒░  ",
-        "       ·░▒░▒░   ",
-        "    ·░▒░▒░·     ",
-        "  ·░▒░·         "
+        "         ·░▒░  ",
+        "      ·░▒░▒░   ",
+        "   ·░▒░▒░·     ",
+        " ·░▒░·         "
     };
     for (int r = 0; r < 4; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(menuWave[r]);
         for (std::size_t c = 0; c < glyphs.size(); ++c) {
             if (glyphs[c] != " ") {
-                canvas.setCell(ox + 102 + static_cast<int>(c), oy + 22 + r, glyphs[c], PURPLE_FAINT, BG_DARK);
+                canvas.setCell(ox + 103 + static_cast<int>(c), oy + 22 + r, glyphs[c], PURPLE_FAINT, BG_DARK);
             }
         }
     }
@@ -415,8 +417,8 @@ void drawShieldLogo(Canvas& canvas, int ox, int oy) {
 
 void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
     // 1. Chamfered / notched outer header frame (ox..ox+119, oy..oy+15)
-    canvas.setCell(ox + 1, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 2, ox + 23, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 23, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 24, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
 
     // Notched top center step down to oy + 1
@@ -426,21 +428,21 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
 
     // Top-right tab back at oy + 0
     canvas.setCell(ox + 92, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 93, ox + 117, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 118, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 93, ox + 118, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 119, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
 
     // Left and right vertical outer walls
     canvas.drawVLine(ox + 0, oy + 1, oy + 13, "│", PURPLE_PRIMARY, BG_DARK);
     canvas.drawVLine(ox + 119, oy + 1, oy + 13, "│", PURPLE_PRIMARY, BG_DARK);
 
     // Bottom edge with notched center drop (oy + 14 .. oy + 15)
-    canvas.setCell(ox + 1, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 2, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 20, oy + 14, "╲", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 21, ox + 98, oy + 15, "─", PURPLE_ACCENT, BG_DARK);
     canvas.setCell(ox + 99, oy + 14, "╱", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 100, ox + 117, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 118, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 100, ox + 118, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 119, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
 
     // Thin underline beneath top-left dots and top-right version badge
     canvas.drawHLine(ox + 1, ox + 24, oy + 2, "─", PURPLE_DIM, BG_DARK);
@@ -457,8 +459,8 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
     canvas.drawText(verStartX - 5, oy + 1, "///", PURPLE_PRIMARY, BG_DARK, true);
     canvas.drawText(verStartX, oy + 1, verText, LAVENDER, BG_DARK);
 
-    // 4. Faint purple wave/dot edges + shield logo + vertical separator
-    drawWaveBackground(canvas, ox, oy);
+    // 4. Faint purple wave/dot edges (behind text) + shield logo + vertical separator
+    drawHeaderWave(canvas, ox, oy);
     drawShieldLogo(canvas, ox, oy);
     canvas.drawVLine(ox + 32, oy + 3, oy + 13, "│", PURPLE_MID, BG_DARK);
 
@@ -521,22 +523,24 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
 }
 
 void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
-    // Main Menu Panel: oy + 17 .. oy + 27
+    // Main Menu Panel: oy + 17 .. oy + 26
     // Top-left notched tab containing "»  MAIN MENU"
-    canvas.setCell(ox + 1, oy + 17, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 2, ox + 33, oy + 17, "━", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, oy + 17, "◢", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 33, oy + 17, "━", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 34, oy + 17, "◣", PURPLE_PRIMARY, BG_DARK);
 
     canvas.setCell(ox + 35, oy + 18, "╲", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 36, ox + 117, oy + 18, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 118, oy + 18, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 36, ox + 118, oy + 18, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, oy + 18, "◣", PURPLE_PRIMARY, BG_DARK);
 
     canvas.drawVLine(ox + 0, oy + 18, oy + 25, "│", PURPLE_PRIMARY, BG_DARK);
     canvas.drawVLine(ox + 119, oy + 19, oy + 25, "│", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 1, oy + 26, "◥", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 2, ox + 117, oy + 27, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 118, oy + 26, "◤", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, oy + 26, "◥", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 118, oy + 26, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, oy + 26, "◤", PURPLE_PRIMARY, BG_DARK);
+
+    drawMenuWave(canvas, ox, oy);
 
     // Tab title and thin horizontal underline
     canvas.drawText(ox + 5, oy + 18, "»", PURPLE_PRIMARY, BG_DARK, true);
@@ -581,7 +585,10 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
 
     canvas.setCell(ox + 85, oy + 33, "╱", PURPLE_ACCENT, BG_DARK);
     canvas.drawHLine(ox + 86, ox + 118, oy + 32, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, oy + 32, "◣", PURPLE_ACCENT, BG_DARK);
     canvas.setCell(ox + 119, oy + 33, "│", PURPLE_ACCENT, BG_DARK);
+    canvas.drawHLine(ox + 85, ox + 118, oy + 34, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, oy + 34, "◤", PURPLE_ACCENT, BG_DARK);
     canvas.drawText(ox + 89, oy + 33, "Scan • Detect • Eliminate", PURPLE_PRIMARY, BG_DARK, false, true);
 }
 
