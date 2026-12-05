@@ -317,13 +317,13 @@ void drawHeaderWave(Canvas& canvas, int ox, int oy) {
     }
 
     const char* rightWave[7] = {
-        "            ·░▒░ ",
-        "         ·░▒░▒░  ",
-        "      ·░▒░▒▓▒░   ",
-        "   ·░▒░▒▓▒░·     ",
-        "·░▒░▒▓▒░·        ",
-        " ░▒▓▒░·    ·░▒░  ",
-        "  ░▒░·      ·░▒░ "
+        "      ·░▒░ ",
+        "    ·░▒░▒░ ",
+        "  ·░▒░▒▓▒░ ",
+        " ·░▒░▒▓▒░  ",
+        "·░▒░▒▓▒░   ",
+        " ░▒▓▒░·    ",
+        "  ░▒░·     "
     };
     for (int r = 0; r < 7; ++r) {
         std::vector<std::string> glyphs = splitUtf8Codepoints(rightWave[r]);
@@ -331,7 +331,7 @@ void drawHeaderWave(Canvas& canvas, int ox, int oy) {
             if (glyphs[c] != " ") {
                 double t = static_cast<double>(c) / static_cast<double>(glyphs.size());
                 Color col = lerp(PURPLE_FAINT, PURPLE_MID, t * 0.65);
-                canvas.setCell(ox + 101 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
+                canvas.setCell(ox + 108 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
             }
         }
     }
@@ -696,8 +696,15 @@ int prompt_choice() {
         std::string trimmed = line.substr(start, end - start);
 
         if (trimmed.size() == 1 && trimmed[0] >= '1' && trimmed[0] <= '4') {
-            std::cout << "\033[0m" << std::flush;
-            return static_cast<int>(trimmed[0] - '0');
+            int choice = static_cast<int>(trimmed[0] - '0');
+            if (choice == 4) {
+                std::ostringstream exitPos;
+                exitPos << "\033[" << (gOffsetY + DESIGN_HEIGHT) << ";1H\033[0m\n";
+                writeBuffered(exitPos.str());
+            } else {
+                std::cout << "\033[0m" << std::flush;
+            }
+            return choice;
         }
 
         // Invalid input: re-render prompt line cleanly with short red error and ask again
