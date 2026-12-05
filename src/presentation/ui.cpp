@@ -88,6 +88,10 @@ std::vector<std::string> splitUtf8Codepoints(const std::string& text) {
     return out;
 }
 
+int utf8Length(const std::string& text) {
+    return static_cast<int>(splitUtf8Codepoints(text).size());
+}
+
 struct Cell {
     std::string utf8;
     Color fg;
@@ -106,9 +110,6 @@ public:
     Canvas(int w, int h, const Color& bg)
         : width(w), height(h), cells(static_cast<std::size_t>(w * h), Cell{ " ", LAVENDER, bg, false, false }) {
     }
-
-    int getWidth() const { return width; }
-    int getHeight() const { return height; }
 
     void setCell(int x, int y, const std::string& utf8, const Color& fg, const Color& bg,
                  bool bold = false, bool italic = false) {
@@ -157,17 +158,16 @@ public:
         if (x2 <= x1 || y2 <= y1) {
             return;
         }
-        setCell(x1, y1, "┌", fg, bg);
-        setCell(x2, y1, "┐", fg, bg);
-        setCell(x1, y2, "└", fg, bg);
-        setCell(x2, y2, "┘", fg, bg);
+        setCell(x1, y1, "╭", fg, bg);
+        setCell(x2, y1, "╮", fg, bg);
+        setCell(x1, y2, "╰", fg, bg);
+        setCell(x2, y2, "╯", fg, bg);
         drawHLine(x1 + 1, x2 - 1, y1, "─", fg, bg);
         drawHLine(x1 + 1, x2 - 1, y2, "─", fg, bg);
         drawVLine(x1, y1 + 1, y2 - 1, "│", fg, bg);
         drawVLine(x2, y1 + 1, y2 - 1, "│", fg, bg);
     }
 
-    // Renders rows [startRow, endRow) into a single ANSI truecolor buffer
     std::string buildAnsiFrameRange(int startRow, int endRow, bool clearWholeScreen) const {
         if (startRow < 0) {
             startRow = 0;
@@ -301,119 +301,68 @@ int gPromptCol1Based = 29;
 bool gCompactFallback = false;
 
 void drawHeaderWave(Canvas& canvas, int ox, int oy) {
-    const char* leftWave[4] = {
-        "░·  ",
-        "▒░· ",
-        "░▒· ",
-        "·░  "
+    // Symmetrical subtle purple dot-mesh accents on far-left and far-right edges
+    const char* leftWave[5] = {
+        "░·        ",
+        "▒░·       ",
+        "░▒▓░·     ",
+        "▒░·       ",
+        "░·        "
     };
-    for (int r = 0; r < 4; ++r) {
-        std::vector<std::string> glyphs = splitUtf8Codepoints(leftWave[r]);
-        for (std::size_t c = 0; c < glyphs.size(); ++c) {
-            if (glyphs[c] != " ") {
-                Color col = lerp(PURPLE_FAINT, PURPLE_DIM, static_cast<double>(r) / 3.0);
-                canvas.setCell(ox + 2 + static_cast<int>(c), oy + 8 + r, glyphs[c], col, BG_DARK);
-            }
-        }
-    }
-
     const char* rightWave[5] = {
-        "      ·░▒░",
-        "    ·░▒░▒░",
-        "  ·░▒░▒▓▒░",
-        "   ·░▒░▒░ ",
-        "     ·░▒░ "
+        "        ·░",
+        "       ·░▒",
+        "     ·░▓▒░",
+        "       ·░▒",
+        "        ·░"
     };
+
     for (int r = 0; r < 5; ++r) {
-        std::vector<std::string> glyphs = splitUtf8Codepoints(rightWave[r]);
-        for (std::size_t c = 0; c < glyphs.size(); ++c) {
-            if (glyphs[c] != " ") {
-                double t = static_cast<double>(c) / static_cast<double>(glyphs.size());
-                Color col = lerp(PURPLE_FAINT, PURPLE_MID, t * 0.65);
-                canvas.setCell(ox + 109 + static_cast<int>(c), oy + 7 + r, glyphs[c], col, BG_DARK);
+        std::vector<std::string> lg = splitUtf8Codepoints(leftWave[r]);
+        std::vector<std::string> rg = splitUtf8Codepoints(rightWave[r]);
+        Color col = (r == 2) ? PURPLE_DIM : PURPLE_FAINT;
+        for (std::size_t c = 0; c < lg.size(); ++c) {
+            if (lg[c] != " ") {
+                canvas.setCell(ox + 2 + static_cast<int>(c), oy + 5 + r, lg[c], col, BG_DARK);
+            }
+        }
+        for (std::size_t c = 0; c < rg.size(); ++c) {
+            if (rg[c] != " ") {
+                canvas.setCell(ox + 108 + static_cast<int>(c), oy + 5 + r, rg[c], col, BG_DARK);
             }
         }
     }
-}
-
-void drawShieldLogo(Canvas& canvas, int ox, int oy) {
-    // Crisp geometric box-line shield + checkmark + glowing ellipse base (9 rows, cols ox+4..ox+28)
-    struct ShieldLine {
-        const char* text;
-        Color color;
-    };
-
-    // Centered around ox + 16
-    const char* outerLines[9] = {
-        "      ╭────═══────╮      ",
-        "     ╱  ╭───────╮  ╲     ",
-        "    │   │       │   │    ",
-        "    │   │       │   │    ",
-        "    │   │       │   │    ",
-        "     ╲  ╰───────╯  ╱     ",
-        "      ╲           ╱      ",
-        "       ╰──╲   ╱──╯       ",
-        "    ·───═══════───·      "
-    };
-
-    for (int r = 0; r < 8; ++r) {
-        double t = static_cast<double>(r) / 7.0;
-        Color rimColor = lerp(TITLE_TOP, PURPLE_ACCENT, t);
-        std::vector<std::string> glyphs = splitUtf8Codepoints(outerLines[r]);
-        for (std::size_t c = 0; c < glyphs.size(); ++c) {
-            const std::string& g = glyphs[c];
-            if (g == " ") {
-                continue;
-            }
-            bool isInnerFrame = (r >= 1 && r <= 5 && c >= 8 && c <= 16);
-            Color fg = isInnerFrame ? PURPLE_MID : rimColor;
-            canvas.setCell(ox + 4 + static_cast<int>(c), oy + 3 + r, g, fg, BG_DARK, !isInnerFrame);
-        }
-    }
-
-    // Crisp bright checkmark inside inner shield (cols ox+13 .. ox+19, rows oy+5 .. oy+7)
-    canvas.drawText(ox + 18, oy + 5, "╱", TITLE_TOP, BG_DARK, true);
-    canvas.drawText(ox + 14, oy + 6, "╲ ╱", TITLE_TOP, BG_DARK, true);
-    canvas.drawText(ox + 15, oy + 7, "╲╱", TITLE_TOP, BG_DARK, true);
-
-    // Concentric glowing elliptical base beneath shield tip (row oy + 11)
-    canvas.drawText(ox + 7, oy + 11, "·──░▒▓", PURPLE_MID, BG_DARK);
-    canvas.drawText(ox + 13, oy + 11, "═══════", TITLE_TOP, BG_DARK, true);
-    canvas.drawText(ox + 20, oy + 11, "▓▒░──·", PURPLE_MID, BG_DARK);
-
-    (void)outerLines;
 }
 
 void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
-    // Outer chamfered frame: oy + 0 .. oy + 12 (13 rows total)
-    canvas.setCell(ox + 0, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 1, ox + 23, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 24, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
+    // Clean, seamless notched header frame: oy + 0 .. oy + 12 (13 rows)
+    canvas.setCell(ox + 0, oy + 0, "╭", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 23, oy + 0, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 24, oy + 0, "╮", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 25, oy + 1, "╲", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 26, ox + 90, oy + 1, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 91, oy + 1, "╱", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 24, oy + 1, "╰", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 25, ox + 90, oy + 1, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 91, oy + 1, "╯", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 92, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 93, ox + 118, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 119, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 91, oy + 0, "╭", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 92, ox + 118, oy + 0, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 119, oy + 0, "╮", PURPLE_PRIMARY, BG_DARK);
 
     canvas.drawVLine(ox + 0, oy + 1, oy + 11, "│", PURPLE_PRIMARY, BG_DARK);
     canvas.drawVLine(ox + 119, oy + 1, oy + 11, "│", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 0, oy + 12, "◥", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 1, ox + 19, oy + 12, "─", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 20, oy + 12, "╲", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 21, ox + 98, oy + 12, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 99, oy + 12, "╱", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 100, ox + 118, oy + 12, "─", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 119, oy + 12, "◤", PURPLE_PRIMARY, BG_DARK);
+    // Seamless notched bottom border
+    canvas.setCell(ox + 0, oy + 12, "╰", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 23, oy + 12, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 24, ox + 91, oy + 12, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.drawHLine(ox + 92, ox + 118, oy + 12, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 119, oy + 12, "╯", PURPLE_PRIMARY, BG_DARK);
 
-    // Thin underline beneath dots and version tab
-    canvas.drawHLine(ox + 1, ox + 24, oy + 2, "─", PURPLE_DIM, BG_DARK);
+    // Thin underline beneath macOS dots and version badge
+    canvas.drawHLine(ox + 1, ox + 23, oy + 2, "─", PURPLE_DIM, BG_DARK);
     canvas.drawHLine(ox + 92, ox + 118, oy + 2, "─", PURPLE_DIM, BG_DARK);
 
-    // Top-left macOS-style dots
+    // Top-left 3 dots
     canvas.setCell(ox + 4, oy + 1, "●", DOT_RED, BG_DARK);
     canvas.setCell(ox + 7, oy + 1, "●", DOT_YELLOW, BG_DARK);
     canvas.setCell(ox + 10, oy + 1, "●", DOT_GREEN, BG_DARK);
@@ -424,40 +373,48 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
     canvas.drawText(verStartX - 5, oy + 1, "///", PURPLE_PRIMARY, BG_DARK, true);
     canvas.drawText(verStartX, oy + 1, verText, LAVENDER, BG_DARK);
 
-    // Faint edge wave + crisp shield + vertical separator
+    // Subtle left/right edge waves
     drawHeaderWave(canvas, ox, oy);
-    drawShieldLogo(canvas, ox, oy);
-    canvas.drawVLine(ox + 32, oy + 3, oy + 11, "│", PURPLE_MID, BG_DARK);
 
-    // Medium-compact 4-row pixel-perfect block title "A L L C L E A R" (63 cols wide)
+    // Center-aligned 4-row block title "A L L C L E A R" (60 visible cols -> ox + 30)
     const char* titleRows[4] = {
         " ▄███▄   ██     ██      ▄████  ██     █████   ▄███▄   ████▄ ",
         "██   ██  ██     ██     ██      ██     ██▄▄   ██   ██  ██▄▄█▀",
         "███████  ██     ██     ██      ██     ██▀▀   ███████  ██ ▀█ ",
         "██   ██  █████  █████   ▀████  █████  █████  ██   ██  ██  ▀█"
     };
+    int titleWidth = utf8Length(titleRows[0]); // 60 cols
+    int titleX = ox + (DESIGN_WIDTH - titleWidth) / 2;
     for (int r = 0; r < 4; ++r) {
         double t = static_cast<double>(r) / 3.0;
         Color rowColor = lerp(TITLE_TOP, TITLE_BOT, t);
-        canvas.drawText(ox + 44, oy + 3 + r, titleRows[r], rowColor, BG_DARK, true);
+        canvas.drawText(titleX, oy + 3 + r, titleRows[r], rowColor, BG_DARK, true);
     }
 
-    // Subtitle flanked by horizontal purple lines
-    canvas.drawHLine(ox + 46, ox + 60, oy + 8, "─", PURPLE_MID, BG_DARK);
-    canvas.drawText(ox + 62, oy + 8, "Malware & Virus Scanner", LAVENDER, BG_DARK);
-    canvas.drawHLine(ox + 87, ox + 103, oy + 8, "─", PURPLE_MID, BG_DARK);
+    // Center-aligned subtitle flanked by balanced purple lines
+    const std::string subtitle = "Malware & Virus Scanner"; // 23 cols
+    int subX = ox + (DESIGN_WIDTH - static_cast<int>(subtitle.size())) / 2;
+    canvas.drawHLine(titleX, subX - 3, oy + 8, "─", PURPLE_MID, BG_DARK);
+    canvas.drawText(subX, oy + 8, subtitle, LAVENDER, BG_DARK);
+    canvas.drawHLine(subX + static_cast<int>(subtitle.size()) + 2, titleX + titleWidth - 1, oy + 8, "─", PURPLE_MID, BG_DARK);
 
-    // Bottom dynamic status bar
+    // Center-aligned dynamic bottom status bar
     std::string sigVal = std::to_string(info.signatures);
     std::string vtVal = info.vt_online ? "[ONLINE]" : "[OFFLINE]";
     Color vtColor = info.vt_online ? NEON_GREEN : DOT_RED;
     std::string vaultDisplay = info.vault_path;
-    if (vaultDisplay.size() > 24) {
-        vaultDisplay = "..." + vaultDisplay.substr(vaultDisplay.size() - 21);
+    if (vaultDisplay.size() > 26) {
+        vaultDisplay = "..." + vaultDisplay.substr(vaultDisplay.size() - 23);
     }
 
-    int sx = ox + 38;
+    int statusLen = 2 + 12 + static_cast<int>(sigVal.size())
+                  + 5
+                  + 2 + 12 + static_cast<int>(vtVal.size())
+                  + 5
+                  + 2 + 7 + static_cast<int>(vaultDisplay.size());
+    int sx = ox + (DESIGN_WIDTH - statusLen) / 2;
     int sy = oy + 10;
+
     canvas.setCell(sx, sy, "●", PURPLE_PRIMARY, BG_DARK);
     sx += 2;
     canvas.drawText(sx, sy, "Signatures: ", LAVENDER, BG_DARK);
@@ -490,20 +447,20 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
     int mTop = oy + 14;
     int mBot = oy + 22;
 
-    canvas.setCell(ox + 0, mTop, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 1, ox + 33, mTop, "━", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 34, mTop, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, mTop, "╭", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 33, mTop, "─", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 34, mTop, "╮", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 35, mTop + 1, "╲", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 36, ox + 118, mTop + 1, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, mTop + 1, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 34, mTop + 1, "╰", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 35, ox + 118, mTop + 1, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, mTop + 1, "╮", PURPLE_PRIMARY, BG_DARK);
 
     canvas.drawVLine(ox + 0, mTop + 1, mBot - 1, "│", PURPLE_PRIMARY, BG_DARK);
     canvas.drawVLine(ox + 119, mTop + 2, mBot - 1, "│", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 0, mBot, "◥", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, mBot, "╰", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 1, ox + 118, mBot, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, mBot, "◤", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 119, mBot, "╯", PURPLE_PRIMARY, BG_DARK);
 
     const char* menuWave[4] = {
         "       ·░▒░ ",
@@ -522,7 +479,7 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
 
     canvas.drawText(ox + 5, mTop + 1, "»", PURPLE_PRIMARY, BG_DARK, true);
     canvas.drawText(ox + 8, mTop + 1, "MAIN MENU", PURPLE_MENU_HDR, BG_DARK, true);
-    canvas.drawHLine(ox + 3, ox + 34, mTop + 2, "─", PURPLE_DIM, BG_DARK);
+    canvas.drawHLine(ox + 3, ox + 33, mTop + 2, "─", PURPLE_DIM, BG_DARK);
 
     canvas.drawVLine(ox + 56, mTop + 3, mBot - 1, "│", PURPLE_MID, BG_DARK);
 
@@ -564,12 +521,15 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
 
     canvas.drawText(ox + 2, footerTopY + 2, "/////", PURPLE_PRIMARY, BG_DARK, true);
 
-    canvas.setCell(ox + 85, footerTopY + 1, "╱", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 85, footerTopY + 1, "╭", PURPLE_ACCENT, BG_DARK);
     canvas.drawHLine(ox + 86, ox + 118, footerTopY, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, footerTopY, "◣", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 85, footerTopY, "╭", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 85, footerTopY + 1, "│", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 85, footerTopY + 2, "╰", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, footerTopY, "╮", PURPLE_ACCENT, BG_DARK);
     canvas.setCell(ox + 119, footerTopY + 1, "│", PURPLE_ACCENT, BG_DARK);
-    canvas.drawHLine(ox + 85, ox + 118, footerTopY + 2, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, footerTopY + 2, "◤", PURPLE_ACCENT, BG_DARK);
+    canvas.drawHLine(ox + 86, ox + 118, footerTopY + 2, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, footerTopY + 2, "╯", PURPLE_ACCENT, BG_DARK);
     canvas.drawText(ox + 89, footerTopY + 1, "Scan • Detect • Eliminate", PURPLE_PRIMARY, BG_DARK, false, true);
 }
 
@@ -669,7 +629,7 @@ void render_banner(const BannerInfo& info) {
         Canvas canvas(w, h, BG_DARK);
         drawCompactBanner(canvas, w, info);
         std::string frame = canvas.buildAnsiFrameRange(0, 6, true);
-        frame += "\033[7;1H\033[?25h";
+        frame += "\033[7;1H\033[48;2;5;3;10m\033[?25h";
         writeBuffered(frame);
         gBannerRenderedOnScreen = true;
         return;
@@ -684,10 +644,9 @@ void render_banner(const BannerInfo& info) {
     Canvas canvas(renderCols, renderRows, BG_DARK);
     drawHeaderPanel(canvas, gOffsetX, gOffsetY, info);
 
-    // Clear the full terminal with #05030A and render ONLY rows [0 .. gOffsetY+13)
     std::string frame = canvas.buildAnsiFrameRange(0, gOffsetY + 13, true);
     std::ostringstream cursorAfter;
-    cursorAfter << "\033[" << (gOffsetY + 14) << ";1H\033[?25h";
+    cursorAfter << "\033[" << (gOffsetY + 14) << ";1H\033[48;2;5;3;10m\033[?25h";
     frame += cursorAfter.str();
     writeBuffered(frame);
     gBannerRenderedOnScreen = true;
@@ -734,7 +693,6 @@ void render_main_menu() {
     }
     drawMainMenuPanel(canvas, gOffsetX, gOffsetY);
 
-    // Draw only menu/prompt/footer rows if banner was already rendered on screen
     int startRow = needClear ? 0 : (gOffsetY + 13);
     std::string frame = canvas.buildAnsiFrameRange(startRow, renderRows, needClear);
 

@@ -43,7 +43,7 @@ bool isInteractiveConsole() {
 
 void pauseIfInteractive() {
     if (isInteractiveConsole()) {
-        std::cout << "\033[90m  Press Enter to continue...\033[0m";
+        std::cout << "\033[48;2;5;3;10m\033[38;2;168;85;247m  ❯ \033[38;2;217;204;255mPress Enter to return to Main Menu...\033[0m";
         std::string dummy;
         std::getline(std::cin, dummy);
     }
@@ -243,32 +243,32 @@ void handleScanHistoryMenu(const std::string& historyPath, const ConsoleView& vi
         ScanHistory history(historyPath);
         DynamicArray<ScanLogEntry> entries = history.readAll();
 
-        std::cout << "\n\033[96m  +--- Scan History (" << entries.size() << " record(s)) -----------------------------------+\033[0m\n";
+        std::cout << "\n\033[48;2;5;3;10m\033[38;2;138;43;226m  ╭─── \033[1;38;2;168;85;247mScan History (" << entries.size() << " record(s))\033[0m\033[48;2;5;3;10m\033[38;2;138;43;226m ─────────────────────────────────────╮\033[0m\n";
         if (entries.size() == 0) {
-            std::cout << "  No scans recorded yet.\n";
+            std::cout << "\033[48;2;5;3;10m\033[38;2;217;204;255m  No scans recorded yet.\033[0m\n\n";
             pauseIfInteractive();
             return;
         }
 
         for (int i = 0; i < entries.size(); ++i) {
             const ScanLogEntry& e = entries[i];
-            std::string color = "\033[92m";
+            std::string color = "\033[1;38;2;34;255;58m";
             if (e.verdict.getLevel() == VerdictLevel::Malicious) {
-                color = "\033[91m";
+                color = "\033[1;38;2;255;95;86m";
             } else if (e.verdict.getLevel() == VerdictLevel::Suspicious) {
-                color = "\033[93m";
+                color = "\033[1;38;2;255;189;46m";
             }
-            std::cout << "  [" << i << "] " << e.fileName
+            std::cout << "\033[48;2;5;3;10m\033[38;2;217;204;255m  [" << i << "] " << e.fileName
                       << " | Checksum: " << e.checksum
-                      << " | Verdict: " << color << e.verdict.toString() << "\033[0m"
+                      << " | Verdict: " << color << e.verdict.toString() << "\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m"
                       << " (" << e.verdict.getScore() << "/100)"
-                      << " | " << e.timestamp << "\n";
+                      << " | " << e.timestamp << "\033[0m\n";
         }
 
-        std::cout << "\n  \033[92m[1]\033[0m Manually override a verdict (operator!)\n";
-        std::cout << "  \033[92m[2]\033[0m Search history by checksum\n";
-        std::cout << "  \033[93m[0]\033[0m Back to main menu\n";
-        std::cout << "  Choice: ";
+        std::cout << "\n\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[1]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Manually override a verdict (operator!)\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[2]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Search history by checksum\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;168;85;247m[0]\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m Back to main menu\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m\033[38;2;138;43;226m  ❯ \033[38;2;243;236;255mChoice: \033[0m";
 
         int subChoice = -1;
         if (!(std::cin >> subChoice)) {
@@ -345,21 +345,21 @@ void handleSignaturesAndRulesMenu(const std::string& signaturesPath,
 
         bool vtConfigured = !VirusTotalScanner::resolveApiKey(envPath).empty();
 
-        std::cout << "\n\033[96m  +--- Threat Intel, Policy & Platform Settings ------------------------+\033[0m\n";
-        std::cout << "  Signatures loaded: \033[96m" << db.getCount() << "\033[0m"
-                  << " | VirusTotal: " << (vtConfigured ? "\033[92mEnabled\033[0m" : "\033[93mDisabled\033[0m") << "\n\n";
-        std::cout << "  \033[92m[1]\033[0m List all signatures\n";
-        std::cout << "  \033[92m[2]\033[0m Add signature (from file, SHA-256 hash, or checksum)\n";
-        std::cout << "  \033[92m[3]\033[0m Update signature label (in-place seekp)\n";
-        std::cout << "  \033[92m[4]\033[0m Remove signature\n";
-        std::cout << "  \033[92m[5]\033[0m Search signature by checksum or SHA-256\n";
-        std::cout << "  \033[92m[6]\033[0m View rules.txt\n";
-        std::cout << "  \033[92m[7]\033[0m Add rule to rules.txt\n";
-        std::cout << "  \033[96m[8]\033[0m Enter VirusTotal API key (saved locally to .env)\n";
-        std::cout << "  \033[96m[9]\033[0m Install Windows Explorer right-click menu\n";
-        std::cout << "  \033[96m[10]\033[0m Uninstall Windows Explorer right-click menu\n";
-        std::cout << "  \033[93m[0]\033[0m Back to main menu\n";
-        std::cout << "  Choice: ";
+        std::cout << "\n\033[48;2;5;3;10m\033[38;2;138;43;226m  ╭─── \033[1;38;2;168;85;247mThreat Intel, Policy & Platform Settings\033[0m\033[48;2;5;3;10m\033[38;2;138;43;226m ────────────────────────╮\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m\033[38;2;217;204;255m  Signatures loaded: \033[1;38;2;34;255;58m" << db.getCount() << "\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m"
+                  << " | VirusTotal: " << (vtConfigured ? "\033[1;38;2;34;255;58m[ONLINE]\033[0m" : "\033[1;38;2;255;95;86m[OFFLINE]\033[0m") << "\n\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[1]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m List all signatures\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[2]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Add signature (from file, SHA-256 hash, or checksum)\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[3]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Update signature label (in-place seekp)\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[4]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Remove signature\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[5]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Search signature by checksum or SHA-256\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[6]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m View rules.txt\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;34;255;58m[7]\033[0m\033[48;2;5;3;10m\033[38;2;243;236;255m Add rule to rules.txt\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;168;85;247m[8]\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m Enter VirusTotal API key (saved locally to .env)\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;168;85;247m[9]\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m Install Windows Explorer right-click menu\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;168;85;247m[10]\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m Uninstall Windows Explorer right-click menu\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m  \033[1;38;2;255;189;46m[0]\033[0m\033[48;2;5;3;10m\033[38;2;217;204;255m Back to main menu\033[0m\n";
+        std::cout << "\033[48;2;5;3;10m\033[38;2;138;43;226m  ❯ \033[38;2;243;236;255mChoice: \033[0m";
 
         int subChoice = -1;
         if (!(std::cin >> subChoice)) {
@@ -524,11 +524,16 @@ int main(int argc, char* argv[]) {
     DynamicArray<std::string> args = collectUtf8Args(argc, argv);
     std::string exeArg = (args.size() > 0) ? args[0] : "";
     std::string appDir = getExecutableDirectory(exeArg.c_str());
-    std::string signaturesPath = appDir + "/signatures.csv";
-    std::string historyPath = appDir + "/history.dat";
-    std::string quarantineFolder = appDir + "/quarantine";
-    std::string rulesPath = appDir + "/rules.txt";
-    std::string envPath = appDir + "/.env";
+#ifdef _WIN32
+    std::string sep = "\\";
+#else
+    std::string sep = "/";
+#endif
+    std::string signaturesPath = appDir + sep + "signatures.csv";
+    std::string historyPath = appDir + sep + "history.dat";
+    std::string quarantineFolder = appDir + sep + "quarantine";
+    std::string rulesPath = appDir + sep + "rules.txt";
+    std::string envPath = appDir + sep + ".env";
 
     ensureDefaultConfigFiles(signaturesPath, rulesPath);
 
@@ -565,23 +570,23 @@ int main(int argc, char* argv[]) {
                 if (pauseAfterScan) {
                     ui::render_banner(buildBannerInfo(signaturesPath, envPath, quarantineFolder));
                 }
-                std::cout << "\n\033[96m  [AllClear] Inspecting:\033[0m " << targetPath << "\n";
+                std::cout << "\n\033[48;2;5;3;10m\033[38;2;168;85;247m  ● Inspecting : \033[38;2;243;236;255m" << targetPath << "\033[0m\n";
                 try {
                     std::string sha = Checksum::computeSha256(targetPath);
-                    std::cout << "\033[90m  [AllClear] SHA-256   :\033[0m " << sha << "\n";
+                    std::cout << "\033[48;2;5;3;10m\033[38;2;138;43;226m  ● SHA-256    : \033[38;2;217;204;255m" << sha << "\033[0m\n";
                 } catch (const AppException&) {
                     // Let FileController throw the primary file-open exception cleanly.
                 }
                 FileController controller(signaturesPath, historyPath, quarantineFolder, rulesPath);
                 Verdict verdict = controller.processFile(targetPath);
                 if (verdict.getLevel() == VerdictLevel::Malicious) {
-                    std::cout << "\033[1;91m  [!] File classified MALICIOUS and moved to: "
+                    std::cout << "\033[48;2;5;3;10m\033[1;38;2;255;95;86m  [!] File classified MALICIOUS and moved to: "
                               << quarantineFolder << "\033[0m\n\n";
                 }
             }
 
             if (pauseAfterScan) {
-                std::cout << "\033[90m  Press Enter to close window...\033[0m";
+                std::cout << "\033[48;2;5;3;10m\033[38;2;168;85;247m  ❯ \033[38;2;217;204;255mPress Enter to close window...\033[0m";
                 std::cin.get();
             }
             return 0;
@@ -596,7 +601,10 @@ int main(int argc, char* argv[]) {
             choice = ui::prompt_choice();
 
             if (choice == 1) {
-                std::cout << "\n\033[38;2;243;236;255m  Enter target file path to inspect (or drag & drop): \033[0m";
+                // Re-render only the clean header so the path prompt, SHA-256, and
+                // Verdict Card never collide with the menu or footer lines.
+                ui::render_banner(bannerInfo);
+                std::cout << "\n\033[48;2;5;3;10m\033[38;2;138;43;226m  ❯ \033[38;2;243;236;255mEnter target file path to inspect (or drag & drop): \033[0m";
                 std::string rawPath;
                 std::getline(std::cin, rawPath);
                 std::string filePath = cleanUserPath(rawPath);
@@ -606,13 +614,14 @@ int main(int argc, char* argv[]) {
 
                 try {
                     try {
-                        std::cout << "\033[90m  [AllClear] SHA-256: " << Checksum::computeSha256(filePath) << "\033[0m\n";
+                        std::cout << "\033[48;2;5;3;10m\033[38;2;138;43;226m  ● SHA-256 : \033[38;2;217;204;255m"
+                                  << Checksum::computeSha256(filePath) << "\033[0m\n";
                     } catch (const AppException&) {
                     }
                     FileController controller(signaturesPath, historyPath, quarantineFolder, rulesPath);
                     Verdict verdict = controller.processFile(filePath);
                     if (verdict.getLevel() == VerdictLevel::Malicious) {
-                        std::cout << "\033[1;91m  [!] File classified MALICIOUS and moved to: "
+                        std::cout << "\033[48;2;5;3;10m\033[1;38;2;255;95;86m  [!] File classified MALICIOUS and moved to: "
                                   << quarantineFolder << "\033[0m\n\n";
                     }
                 } catch (const AppException& ex) {
@@ -620,10 +629,10 @@ int main(int argc, char* argv[]) {
                 }
                 pauseIfInteractive();
             } else if (choice == 2) {
-                std::cout << "\033[48;2;5;3;10m\033[2J\033[H";
+                std::cout << "\033[48;2;5;3;10m\033[2J\033[3J\033[H";
                 handleScanHistoryMenu(historyPath, view);
             } else if (choice == 3) {
-                std::cout << "\033[48;2;5;3;10m\033[2J\033[H";
+                std::cout << "\033[48;2;5;3;10m\033[2J\033[3J\033[H";
                 handleSignaturesAndRulesMenu(signaturesPath, rulesPath, envPath, exeArg, view);
             } else if (choice == 4) {
                 std::cout << "\033[0m\n\033[38;2;168;85;247m  Exiting AllClear. Stay safe!\033[0m\n\n";

@@ -20,6 +20,17 @@ std::string ansiCode(const char* code) {
     return std::string(code);
 }
 
+int countUtf8Columns(const std::string& text) {
+    int cols = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        unsigned char uch = static_cast<unsigned char>(text[i]);
+        if ((uch & 0xC0) != 0x80) {
+            ++cols;
+        }
+    }
+    return cols;
+}
+
 std::string buildRiskMeter(int score) {
     int clamped = score;
     if (clamped < 0) {
@@ -34,6 +45,21 @@ std::string buildRiskMeter(int score) {
     }
     bar += "]";
     return bar;
+}
+
+void printCardLine(const std::string& borderCol,
+                   const std::string& bgDark,
+                   const std::string& content,
+                   int visibleLen,
+                   int innerWidth) {
+    std::string reset = ansiCode("\033[0m");
+    int pad = innerWidth - visibleLen;
+    if (pad < 0) {
+        pad = 0;
+    }
+    std::cout << "  " << bgDark << borderCol << "│ " << reset << bgDark << content
+              << std::string(static_cast<std::size_t>(pad), ' ')
+              << borderCol << " │" << reset << "\n";
 }
 
 } // namespace
@@ -54,9 +80,6 @@ void ConsoleView::enableAnsiColors() {
                 return;
             }
         }
-        // Only disable ANSI if stdout is a real console that rejected VT mode;
-        // if stdout is redirected/piped (GetConsoleMode fails), keep ANSI codes
-        // or let Windows Terminal render them cleanly.
         DWORD consoleType = GetFileType(hOut);
         if (consoleType == FILE_TYPE_CHAR) {
             gAnsiSupported = false;
@@ -67,22 +90,16 @@ void ConsoleView::enableAnsiColors() {
 
 // Prints the ASCII art banner logo for AllClear
 void ConsoleView::printBanner() {
-    std::string cyan = ansiCode("\033[96m");
-    std::string boldCyan = ansiCode("\033[1;96m");
-    std::string yellow = ansiCode("\033[93m");
-    std::string dim = ansiCode("\033[90m");
+    std::string bg = ansiCode("\033[48;2;5;3;10m");
+    std::string purple = ansiCode("\033[38;2;138;43;226m");
+    std::string title = ansiCode("\033[1;38;2;243;236;255m");
+    std::string lavender = ansiCode("\033[38;2;217;204;255m");
     std::string reset = ansiCode("\033[0m");
 
     std::cout << "\n"
-              << cyan << "  +======================================================================+\n" << reset
-              << cyan << "  |" << boldCyan << "      _    _     _       ____ _     _____    _    ____                " << cyan << "|\n" << reset
-              << cyan << "  |" << boldCyan << "     / \\  | |   | |     / ___| |   | ____|  / \\  |  _ \\               " << cyan << "|\n" << reset
-              << cyan << "  |" << boldCyan << "    / _ \\ | |   | |    | |   | |   |  _|   / _ \\ | |_) |              " << cyan << "|\n" << reset
-              << cyan << "  |" << boldCyan << "   / ___ \\| |___| |___ | |___| |___| |___ / ___ \\|  _ <               " << cyan << "|\n" << reset
-              << cyan << "  |" << boldCyan << "  /_/   \\_\\_____|_____| \\____|_____|_____/_/   \\_\\_| \\_\\              " << cyan << "|\n" << reset
-              << cyan << "  |" << dim  << "                                                                      " << cyan << "|\n" << reset
-              << cyan << "  |" << yellow << "   File Safety Checkpoint  " << dim << "|" << yellow << "  Heuristics + SHA-256 + VirusTotal v3    " << cyan << "|\n" << reset
-              << cyan << "  +======================================================================+\n" << reset;
+              << "  " << bg << purple << "╭──────────────────────────────────────────────────────────────────╮" << reset << "\n"
+              << "  " << bg << purple << "│   " << title << "ALLCLEAR" << lavender << "  —  Malware & Virus Scanner                       " << purple << "│" << reset << "\n"
+              << "  " << bg << purple << "╰──────────────────────────────────────────────────────────────────╯" << reset << "\n";
 }
 
 // Converts raw byte count to a human-readable string (e.g. "2.3 MB")
@@ -100,76 +117,108 @@ std::string ConsoleView::formatSize(long bytes) const {
 
 // Displays the interactive CLI menu loop
 void ConsoleView::printMenu() const {
-    std::string cyan = ansiCode("\033[96m");
-    std::string bold = ansiCode("\033[1m");
-    std::string green = ansiCode("\033[92m");
-    std::string yellow = ansiCode("\033[93m");
-    std::string dim = ansiCode("\033[90m");
+    std::string bg = ansiCode("\033[48;2;5;3;10m");
+    std::string purple = ansiCode("\033[38;2;138;43;226m");
+    std::string hdr = ansiCode("\033[1;38;2;168;85;247m");
+    std::string green = ansiCode("\033[1;38;2;34;255;58m");
+    std::string text = ansiCode("\033[38;2;243;236;255m");
     std::string reset = ansiCode("\033[0m");
 
     std::cout << "\n"
-              << cyan << "  +----------------------------------------------------------------------+\n" << reset
-              << cyan << "  | " << bold << "MAIN MENU                                                            " << cyan << "|\n" << reset
-              << cyan << "  +----------------------------------------------------------------------+\n" << reset
-              << cyan << "  |  " << green << "[1]" << reset << " Scan a File               " << dim << "Deep heuristic + SHA-256 + VT check   " << cyan << "|\n" << reset
-              << cyan << "  |  " << green << "[2]" << reset << " Scan History & Override   " << dim << "Review past scans or flip verdict     " << cyan << "|\n" << reset
-              << cyan << "  |  " << green << "[3]" << reset << " Threat Intel & Settings   " << dim << "Signatures, rules, VT key, Explorer   " << cyan << "|\n" << reset
-              << cyan << "  |  " << yellow << "[4]" << reset << " Exit AllClear             " << dim << "Close the safety checkpoint           " << cyan << "|\n" << reset
-              << cyan << "  +----------------------------------------------------------------------+\n" << reset
-              << bold << "  Select an option [1-4]: " << reset;
+              << "  " << bg << purple << "╭─ " << hdr << "MAIN MENU" << purple << " ────────────────────────────────────────────────────╮" << reset << "\n"
+              << "  " << bg << purple << "│  " << green << "[1]" << text << " Scan a File                                                " << purple << "│" << reset << "\n"
+              << "  " << bg << purple << "│  " << green << "[2]" << text << " Scan History & Override                                    " << purple << "│" << reset << "\n"
+              << "  " << bg << purple << "│  " << green << "[3]" << text << " Threat Intel & Settings                                    " << purple << "│" << reset << "\n"
+              << "  " << bg << purple << "│  " << green << "[4]" << text << " Exit AllClear                                              " << purple << "│" << reset << "\n"
+              << "  " << bg << purple << "╰──────────────────────────────────────────────────────────────────╯" << reset << "\n"
+              << "  Select an option [1-4]: ";
 }
 
-// Prints the bordered verdict card shown in §7.1
+// Prints the bordered verdict card matching the dark-purple #05030A theme
 void ConsoleView::printVerdictCard(const FileEntity& file,
                                   const RiskScore& score,
                                   const Verdict& verdict) const {
     std::string reset = ansiCode("\033[0m");
-    std::string bold = ansiCode("\033[1m");
-    std::string dim = ansiCode("\033[90m");
-    std::string colorCode = ansiCode("\033[92m"); // Green for Clean
-    std::string badge = "[ CLEAN ]";
+    std::string bg = ansiCode("\033[48;2;5;3;10m");
+    std::string border = ansiCode("\033[38;2;138;43;226m");
+    std::string accent = ansiCode("\033[38;2;123;47;247m");
+    std::string hdrCol = ansiCode("\033[1;38;2;168;85;247m");
+    std::string white = ansiCode("\033[1;38;2;243;236;255m");
+    std::string lavender = ansiCode("\033[38;2;217;204;255m");
 
+    std::string statusColor = ansiCode("\033[1;38;2;34;255;58m"); // Neon green for Clean
+    std::string badge = "[ CLEAN ]";
     if (verdict.getLevel() == VerdictLevel::Malicious) {
-        colorCode = ansiCode("\033[1;91m"); // Bold Bright Red
+        statusColor = ansiCode("\033[1;38;2;255;95;86m"); // #FF5F56
         badge = "[ MALICIOUS ]";
     } else if (verdict.getLevel() == VerdictLevel::Suspicious) {
-        colorCode = ansiCode("\033[1;93m"); // Bold Bright Yellow
+        statusColor = ansiCode("\033[1;38;2;255;189;46m"); // #FFBD2E
         badge = "[ SUSPICIOUS ]";
-    } else {
-        colorCode = ansiCode("\033[1;92m");
     }
 
     int displayScore = verdict.getScore();
     std::string meter = buildRiskMeter(displayScore);
+    std::string sizeStr = formatSize(file.getSizeInBytes());
 
-    std::cout << "\n" << colorCode << "  +--------------------------------------------------------------------+\n" << reset;
-    std::cout << colorCode << "  | " << reset << bold << "File    : " << reset << file.getName()
-              << dim << " (" << formatSize(file.getSizeInBytes()) << ")" << reset << "\n";
-    std::cout << colorCode << "  | " << reset << bold << "Verdict : " << reset << colorCode << badge << reset << "\n";
-    std::cout << colorCode << "  | " << reset << bold << "Risk    : " << reset << colorCode << meter
-              << " " << displayScore << "/100" << reset << "\n";
-    std::cout << colorCode << "  |" << reset << "\n";
-    std::cout << colorCode << "  | " << reset << bold << "Heuristics / Reasoning:" << reset << "\n";
+    const int INNER_W = 74;
+    std::string hRule;
+    for (int i = 0; i < INNER_W + 2; ++i) {
+        hRule += "─";
+    }
+
+    std::cout << "\n  " << bg << border << "╭" << hRule << "╮" << reset << "\n";
+
+    std::string filePlain = "File    : " + file.getName() + " (" + sizeStr + ")";
+    if (countUtf8Columns(filePlain) > INNER_W) {
+        filePlain = filePlain.substr(0, static_cast<std::size_t>(INNER_W - 3)) + "...";
+    }
+    printCardLine(border, bg,
+                  white + "File    : " + lavender + filePlain.substr(10),
+                  countUtf8Columns(filePlain), INNER_W);
+
+    std::string verdictPlain = "Verdict : " + badge;
+    printCardLine(border, bg,
+                  white + "Verdict : " + statusColor + badge,
+                  countUtf8Columns(verdictPlain), INNER_W);
+
+    std::ostringstream scoreOss;
+    scoreOss << meter << " " << displayScore << "/100";
+    std::string scoreText = scoreOss.str();
+    printCardLine(border, bg,
+                  white + "Risk    : " + statusColor + scoreText,
+                  10 + countUtf8Columns(scoreText), INNER_W);
+
+    printCardLine(border, bg, "", 0, INNER_W);
+    printCardLine(border, bg, hdrCol + "Heuristics / Reasoning:", 23, INNER_W);
 
     const DynamicArray<std::string>& reasons = score.getReasons();
     if (reasons.size() == 0) {
-        std::cout << colorCode << "  |  " << ansiCode("\033[92m")
-                  << "* No suspicious patterns detected. File appears safe." << reset << "\n";
+        std::string safeMsg = "No suspicious patterns detected. File appears safe.";
+        printCardLine(border, bg,
+                      statusColor + "● " + lavender + safeMsg,
+                      2 + countUtf8Columns(safeMsg), INNER_W);
     } else {
         for (int i = 0; i < reasons.size(); ++i) {
-            std::cout << colorCode << "  |  " << reset << "* " << reasons[i] << "\n";
+            std::string r = reasons[i];
+            if (countUtf8Columns(r) > INNER_W - 3) {
+                r = r.substr(0, static_cast<std::size_t>(INNER_W - 6)) + "...";
+            }
+            printCardLine(border, bg,
+                          accent + "● " + lavender + r,
+                          2 + countUtf8Columns(r), INNER_W);
         }
     }
 
-    std::cout << colorCode << "  +--------------------------------------------------------------------+\n\n" << reset;
+    std::cout << "  " << bg << border << "╰" << hRule << "╯" << reset << "\n\n";
 }
 
 // Translates a caught AppException into a plain-language message (§7.3)
 void ConsoleView::printError(const AppException& error) const {
-    std::string red = ansiCode("\033[1;91m");
-    std::string yellow = ansiCode("\033[93m");
+    std::string bg = ansiCode("\033[48;2;5;3;10m");
+    std::string red = ansiCode("\033[1;38;2;255;95;86m");
+    std::string lavender = ansiCode("\033[38;2;217;204;255m");
     std::string reset = ansiCode("\033[0m");
 
-    std::cerr << "\n" << red << "  [!] AllClear Notice: " << reset << error.what() << "\n";
-    std::cerr << yellow << "      Please verify the file path or arguments and try again.\n\n" << reset;
+    std::cerr << "\n  " << bg << red << "[!] AllClear Notice: " << lavender << error.what() << reset << "\n";
+    std::cerr << "  " << bg << lavender << "    Please verify the file path or arguments and try again." << reset << "\n\n";
 }
