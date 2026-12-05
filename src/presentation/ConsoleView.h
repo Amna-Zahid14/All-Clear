@@ -19,6 +19,9 @@ public:
     // falls back silently if the call fails so the output is never broken.
     static void enableAnsiColors();
 
+    // Prints the ASCII art banner logo for the interactive CLI and right-click window.
+    static void printBanner();
+
     void printMenu() const;
 
     // Prints the bordered verdict card shown in §7.1.
