@@ -135,4 +135,20 @@ public:
     virtual ~HistoryTrustScanner();
 };
 
+// ---- VirusTotalScanner ----
+// Queries VirusTotal v3 API (/api/v3/files/<sha256>) via Windows WinHTTP using
+// an API key loaded from VT_API_KEY env var or a gitignored .env file.
+// Only sends the SHA-256 hash — never uploads file contents.
+class VirusTotalScanner : public Scanner {
+private:
+    std::string apiKey;
+
+public:
+    explicit VirusTotalScanner(const std::string& apiKey);
+    static std::string resolveApiKey(const std::string& envFilePath = ".env");
+    virtual RiskScore evaluate(const FileEntity& file, const RawFileData& raw) const;
+    virtual std::string reason() const;
+    virtual ~VirusTotalScanner();
+};
+
 #endif // CONCRETE_SCANNERS_H

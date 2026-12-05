@@ -13,7 +13,29 @@
 #include <ctime>
 #include <fstream>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace {
+
+#ifdef _WIN32
+std::wstring utf8ToWide(const std::string& utf8) {
+    if (utf8.empty()) {
+        return L"";
+    }
+    int len = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, NULL, 0);
+    if (len <= 0) {
+        return L"";
+    }
+    std::wstring wide(static_cast<std::size_t>(len), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, &wide[0], len);
+    if (!wide.empty() && wide[wide.size() - 1] == L'\0') {
+        wide.pop_back();
+    }
+    return wide;
+}
+#endif
 
 std::string extractFileName(const std::string& path) {
     int slashPos = -1;
@@ -64,6 +86,20 @@ FileEntity* createFileEntity(const std::string& name,
     return new DocumentFile(name, path, sizeInBytes);
 }
 
+std::string parentDirectory(const std::string& filePath) {
+    int slashPos = -1;
+    for (int i = static_cast<int>(filePath.size()) - 1; i >= 0; --i) {
+        if (filePath[i] == '/' || filePath[i] == '\\') {
+            slashPos = i;
+            break;
+        }
+    }
+    if (slashPos < 0) {
+        return ".";
+    }
+    return filePath.substr(0, slashPos);
+}
+
 void fillTimestamp(char* dest, int maxLen) {
     std::time_t now = std::time(nullptr);
     std::tm* local = std::localtime(&now);
@@ -102,6 +138,9 @@ FileController::FileController(const std::string& signaturesPath,
     scanners.add(new EntropyScanner());
     scanners.add(new RuleBasedScanner(rulesPath));
     scanners.add(new HistoryTrustScanner(history));
+
+    std::string envFilePath = parentDirectory(signaturesPath) + "/.env";
+    scanners.add(new VirusTotalScanner(VirusTotalScanner::resolveApiKey(envFilePath)));
 }
 
 FileController::~FileController() {
@@ -112,21 +151,31 @@ FileController::~FileController() {
 }
 
 Verdict FileController::processFile(const std::string& path) {
+#ifdef _WIN32
+    std::ifstream in(utf8ToWide(path).c_str(), std::ios::binary | std::ios::ate);
+#else
     std::ifstream in(path.c_str(), std::ios::binary | std::ios::ate);
+#endif
     if (!in.is_open()) {
         throw FileNotFoundException(path);
     }
 
     std::streampos endPos = in.tellg();
     long sizeInBytes = static_cast<long>(endPos);
+    if (sizeInBytes <= 0) {
+        in.close();
+        throw InvalidRecordException("File is empty (0 bytes) or unreadable: " + path);
+    }
     in.seekg(0, std::ios::beg);
 
     RawFileData raw;
     raw.fileName = extractFileName(path);
     raw.length = static_cast<int>(sizeInBytes);
-    if (raw.length > 0) {
-        raw.buffer = new char[raw.length];
-        in.read(raw.buffer, raw.length);
+    raw.buffer = new char[raw.length];
+    in.read(raw.buffer, raw.length);
+    if (in.fail() && !in.eof()) {
+        in.close();
+        throw FileNotFoundException("Unable to read bytes from file: " + path);
     }
     in.close();
 
