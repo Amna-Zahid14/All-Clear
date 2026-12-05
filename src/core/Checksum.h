@@ -25,6 +25,11 @@ public:
     // form required to demonstrate actual overloading (not just a default).
     static long compute(const std::string& path, bool singlePass);
 
+    // Pure-C++ FIPS 180-4 SHA-256 hash over a file or raw byte buffer —
+    // used for exact virus hash matching and VirusTotal lookups.
+    static std::string computeSha256(const std::string& path);
+    static std::string computeSha256(const char* buffer, int length);
+
     // Binary operator== — demonstrates binary operator overloading (§9: 06-Nov).
     bool operator==(const Checksum& other) const;
 };
