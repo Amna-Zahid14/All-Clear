@@ -23,9 +23,47 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <shellapi.h>
 #endif
 
 namespace {
+
+#ifdef _WIN32
+std::string wideToUtf8(const wchar_t* wide) {
+    if (wide == nullptr) {
+        return "";
+    }
+    int len = WideCharToMultiByte(CP_UTF8, 0, wide, -1, NULL, 0, NULL, NULL);
+    if (len <= 0) {
+        return "";
+    }
+    std::string utf8(static_cast<std::size_t>(len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide, -1, &utf8[0], len, NULL, NULL);
+    if (!utf8.empty() && utf8[utf8.size() - 1] == '\0') {
+        utf8.pop_back();
+    }
+    return utf8;
+}
+#endif
+
+DynamicArray<std::string> collectUtf8Args(int argc, char* argv[]) {
+    DynamicArray<std::string> args;
+#ifdef _WIN32
+    int wargc = 0;
+    LPWSTR* wargv = CommandLineToArgvW(GetCommandLineW(), &wargc);
+    if (wargv != NULL) {
+        for (int i = 0; i < wargc; ++i) {
+            args.add(wideToUtf8(wargv[i]));
+        }
+        LocalFree(wargv);
+        return args;
+    }
+#endif
+    for (int i = 0; i < argc; ++i) {
+        args.add(std::string(argv[i]));
+    }
+    return args;
+}
 
 std::string getExecutableDirectory(const char* argv0) {
     std::string exePath = (argv0 != nullptr) ? std::string(argv0) : "";
@@ -352,7 +390,9 @@ int main(int argc, char* argv[]) {
     ConsoleView::enableAnsiColors();
     ConsoleView view;
 
-    std::string appDir = getExecutableDirectory((argc > 0) ? argv[0] : "");
+    DynamicArray<std::string> args = collectUtf8Args(argc, argv);
+    std::string exeArg = (args.size() > 0) ? args[0] : "";
+    std::string appDir = getExecutableDirectory(exeArg.c_str());
     std::string signaturesPath = appDir + "/signatures.csv";
     std::string historyPath = appDir + "/history.dat";
     std::string quarantineFolder = appDir + "/quarantine";
@@ -362,12 +402,12 @@ int main(int argc, char* argv[]) {
 
     bool pauseAfterScan = false;
     try {
-        if (argc > 1) {
+        if (args.size() > 1) {
             std::string targetPath = "";
-            for (int i = 1; i < argc; ++i) {
-                std::string arg = argv[i];
+            for (int i = 1; i < args.size(); ++i) {
+                std::string arg = args[i];
                 if (arg == "--install-context-menu") {
-                    ContextMenuInstaller::install(argv[0]);
+                    ContextMenuInstaller::install(exeArg);
                     return 0;
                 }
                 if (arg == "--uninstall-context-menu") {
