@@ -40,13 +40,15 @@ set(SOURCES
     src/presentation/ConsoleView.cpp
     src/presentation/ReportPrinter.h
     src/presentation/ReportPrinter.cpp
+    src/presentation/ui.hpp
+    src/presentation/ui.cpp
     src/platform/ContextMenuInstaller.h
     src/platform/ContextMenuInstaller.cpp
 )
 
 add_executable(AllClear ${SOURCES})
 
-target_include_directories(AllClear PRIVATE src)
+target_include_directories(AllClear PRIVATE src src/presentation)
 
 if(WIN32)
     target_link_libraries(AllClear PRIVATE winhttp)
