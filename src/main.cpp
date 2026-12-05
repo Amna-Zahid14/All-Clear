@@ -20,6 +20,7 @@
 #include "platform/ContextMenuInstaller.h"
 #include "presentation/ConsoleView.h"
 #include "presentation/ReportPrinter.h"
+#include "presentation/ui.hpp"
 #include "scanners/ConcreteScanners.h"
 
 #ifdef _WIN32
@@ -219,23 +220,22 @@ void runHybridAssetDemo() {
     std::cout << "  Needs scan: " << (demoAsset.needsScan() ? "Yes" : "No") << "\n";
 }
 
-void printStatusStrip(const std::string& signaturesPath,
-                      const std::string& envPath,
-                      const std::string& quarantineFolder) {
-    int sigCount = 0;
+ui::BannerInfo buildBannerInfo(const std::string& signaturesPath,
+                                 const std::string& envPath,
+                                 const std::string& quarantineFolder) {
+    ui::BannerInfo info;
+    info.signatures = 0;
     try {
         SignatureDatabase db(signaturesPath);
         db.loadAll();
-        sigCount = db.getCount();
+        info.signatures = db.getCount();
     } catch (const AppException&) {
-        sigCount = 0;
+        info.signatures = 0;
     }
-
-    bool vtActive = !VirusTotalScanner::resolveApiKey(envPath).empty();
-    std::cout << "  \033[90mSignatures:\033[0m \033[96m" << sigCount << "\033[0m"
-              << "  \033[90m|\033[0m  \033[90mVirusTotal:\033[0m "
-              << (vtActive ? "\033[92m[ONLINE]\033[0m" : "\033[93m[OFFLINE]\033[0m")
-              << "  \033[90m|\033[0m  \033[90mVault:\033[0m " << quarantineFolder << "\n";
+    info.vt_online = !VirusTotalScanner::resolveApiKey(envPath).empty();
+    info.vault_path = quarantineFolder;
+    info.version = "v3.0.0";
+    return info;
 }
 
 void handleScanHistoryMenu(const std::string& historyPath, const ConsoleView& view) {
@@ -563,7 +563,7 @@ int main(int argc, char* argv[]) {
 
             if (!targetPath.empty()) {
                 if (pauseAfterScan) {
-                    ConsoleView::printBanner();
+                    ui::render_banner(buildBannerInfo(signaturesPath, envPath, quarantineFolder));
                 }
                 std::cout << "\n\033[96m  [AllClear] Inspecting:\033[0m " << targetPath << "\n";
                 try {
@@ -588,22 +588,15 @@ int main(int argc, char* argv[]) {
         }
 
         // Interactive menu loop when no arguments are passed (§7.2)
-        ConsoleView::printBanner();
-        printStatusStrip(signaturesPath, envPath, quarantineFolder);
-
         int choice = 0;
         while (choice != 4) {
-            view.printMenu();
-            if (!(std::cin >> choice)) {
-                std::cin.clear();
-                std::string discard;
-                std::getline(std::cin, discard);
-                continue;
-            }
-            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            ui::BannerInfo bannerInfo = buildBannerInfo(signaturesPath, envPath, quarantineFolder);
+            ui::render_banner(bannerInfo);
+            ui::render_main_menu();
+            choice = ui::prompt_choice();
 
             if (choice == 1) {
-                std::cout << "\n  Enter target file path to inspect (or drag & drop): ";
+                std::cout << "\n\033[38;2;243;236;255m  Enter target file path to inspect (or drag & drop): \033[0m";
                 std::string rawPath;
                 std::getline(std::cin, rawPath);
                 std::string filePath = cleanUserPath(rawPath);
@@ -627,13 +620,13 @@ int main(int argc, char* argv[]) {
                 }
                 pauseIfInteractive();
             } else if (choice == 2) {
+                std::cout << "\033[48;2;5;3;10m\033[2J\033[H";
                 handleScanHistoryMenu(historyPath, view);
             } else if (choice == 3) {
+                std::cout << "\033[48;2;5;3;10m\033[2J\033[H";
                 handleSignaturesAndRulesMenu(signaturesPath, rulesPath, envPath, exeArg, view);
             } else if (choice == 4) {
-                std::cout << "\n\033[96m  Exiting AllClear. Stay safe!\033[0m\n\n";
-            } else {
-                std::cout << "\033[93m  Invalid selection. Please choose an option from 1 to 4.\033[0m\n";
+                std::cout << "\033[0m\n\033[38;2;168;85;247m  Exiting AllClear. Stay safe!\033[0m\n\n";
             }
         }
     } catch (const AppException& ex) {

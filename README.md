@@ -99,8 +99,9 @@ All-Clear-/
 │   │   ├── ScanHistory.h / .cpp          # Fixed-size binary CRUD + serialization
 │   │   └── QuarantineManager.h / .cpp    # Safe file isolation & logging
 │   ├── presentation/
-│   │   ├── ConsoleView.h / .cpp          # ASCII banner, ANSI cards, risk meter, errors
-│   │   └── ReportPrinter.h / .cpp        # Friend-class formatted signature printer
+│   │   ├── ConsoleView.h / .cpp          # ANSI verdict cards, size formatting, errors
+│   │   ├── ReportPrinter.h / .cpp        # Friend-class formatted signature printer
+│   │   └── ui.hpp / .cpp                 # 24-bit truecolor Canvas UI, shield logo & menu
 │   ├── platform/
 │   │   └── ContextMenuInstaller.h / .cpp # HKCU Windows right-click shell installer
 │   └── demo/
@@ -145,6 +146,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc `
   src/persistence/QuarantineManager.cpp `
   src/presentation/ConsoleView.cpp `
   src/presentation/ReportPrinter.cpp `
+  src/presentation/ui.cpp `
   src/platform/ContextMenuInstaller.cpp `
   -lwinhttp -static -static-libgcc -static-libstdc++ `
   -o build/AllClear.exe
@@ -152,7 +154,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc `
 
 **Single-line Command Prompt (`cmd.exe`) / Git Bash:**
 ```bash
-g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/core/AppException.cpp src/core/FileEntity.cpp src/core/HybridAsset.cpp src/core/Checksum.cpp src/core/Verdict.cpp src/core/RiskScore.cpp src/core/FileController.cpp src/scanners/Scanner.cpp src/scanners/ConcreteScanners.cpp src/persistence/SignatureDatabase.cpp src/persistence/ScanHistory.cpp src/persistence/QuarantineManager.cpp src/presentation/ConsoleView.cpp src/presentation/ReportPrinter.cpp src/platform/ContextMenuInstaller.cpp -lwinhttp -static -static-libgcc -static-libstdc++ -o build/AllClear.exe
+g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/core/AppException.cpp src/core/FileEntity.cpp src/core/HybridAsset.cpp src/core/Checksum.cpp src/core/Verdict.cpp src/core/RiskScore.cpp src/core/FileController.cpp src/scanners/Scanner.cpp src/scanners/ConcreteScanners.cpp src/persistence/SignatureDatabase.cpp src/persistence/ScanHistory.cpp src/persistence/QuarantineManager.cpp src/presentation/ConsoleView.cpp src/presentation/ReportPrinter.cpp src/presentation/ui.cpp src/platform/ContextMenuInstaller.cpp -lwinhttp -static -static-libgcc -static-libstdc++ -o build/AllClear.exe
 ```
 
 *(Tip: `-static -static-libgcc -static-libstdc++` ensures `AllClear.exe` runs anywhere from Windows Explorer right-click without needing MinGW DLLs on your global `PATH`.)*
@@ -173,7 +175,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/core/AppException.cpp src/co
         "src/core/Checksum.cpp", "src/core/Verdict.cpp", "src/core/RiskScore.cpp",
         "src/core/FileController.cpp", "src/scanners/Scanner.cpp", "src/scanners/ConcreteScanners.cpp",
         "src/persistence/SignatureDatabase.cpp", "src/persistence/ScanHistory.cpp", "src/persistence/QuarantineManager.cpp",
-        "src/presentation/ConsoleView.cpp", "src/presentation/ReportPrinter.cpp", "src/platform/ContextMenuInstaller.cpp",
+        "src/presentation/ConsoleView.cpp", "src/presentation/ReportPrinter.cpp", "src/presentation/ui.cpp", "src/platform/ContextMenuInstaller.cpp",
         "-lwinhttp", "-static", "-static-libgcc", "-static-libstdc++",
         "-o", "build/AllClear.exe"
       ],
@@ -191,7 +193,7 @@ g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/core/AppException.cpp src/co
    - `src/core/`: `AppException.cpp`, `Checksum.cpp`, `FileController.cpp`, `FileEntity.cpp`, `HybridAsset.cpp`, `RiskScore.cpp`, `Verdict.cpp`
    - `src/scanners/`: `Scanner.cpp`, `ConcreteScanners.cpp`
    - `src/persistence/`: `QuarantineManager.cpp`, `ScanHistory.cpp`, `SignatureDatabase.cpp`
-   - `src/presentation/`: `ConsoleView.cpp`, `ReportPrinter.cpp`
+   - `src/presentation/`: `ConsoleView.cpp`, `ReportPrinter.cpp`, `ui.cpp`
    - `src/platform/`: `ContextMenuInstaller.cpp`
 3. Open **Project → Project Options**:
    - **Compiler → Settings → Code Generation → Language standard (`-std`)**: select **ISO C++17** (or add `-std=c++17` under **Parameters → C++ compiler**).
@@ -215,6 +217,15 @@ To enable AddressSanitizer on Linux/Clang/GCC toolchains that bundle `libasan`:
 cmake -DENABLE_ASAN=ON ..
 cmake --build .
 ```
+
+---
+
+## Terminal Font & Display Requirements
+
+For crisp box borders, braille shield shading, and 24-bit truecolor rendering without glyphs breaking:
+
+- Set your **Windows Terminal** profile font to **`JetBrains Mono`** (recommended) or **`Cascadia Mono`**.
+- Size your terminal window to at least **`120 x 35`** (wider windows automatically center the UI on a `#05030A` canvas).
 
 ---
 
