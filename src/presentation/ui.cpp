@@ -295,7 +295,9 @@ int gOffsetX = 0;
 int gOffsetY = 0;
 int gLastTermCols = DESIGN_WIDTH;
 int gLastTermRows = DESIGN_HEIGHT;
-bool gLayoutTooSmall = false;
+int gPromptRow1Based = 30;
+int gPromptCol1Based = 29;
+bool gCompactFallback = false;
 
 void drawHeaderWave(Canvas& canvas, int ox, int oy) {
     // Faint purple wave/dot mesh on far-left and far-right edges of header
@@ -415,8 +417,8 @@ void drawShieldLogo(Canvas& canvas, int ox, int oy) {
     canvas.drawText(ox + 18, oy + 13, "░░░░════──·", PURPLE_DIM, BG_DARK);
 }
 
-void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
-    // 1. Chamfered / notched outer header frame (ox..ox+119, oy..oy+15)
+void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info, bool compact30) {
+    // 1. Chamfered / notched outer header frame
     canvas.setCell(ox + 0, oy + 0, "◢", PURPLE_PRIMARY, BG_DARK);
     canvas.drawHLine(ox + 1, ox + 23, oy + 0, "━", PURPLE_PRIMARY, BG_DARK);
     canvas.setCell(ox + 24, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
@@ -432,17 +434,28 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
     canvas.setCell(ox + 119, oy + 0, "◣", PURPLE_PRIMARY, BG_DARK);
 
     // Left and right vertical outer walls
-    canvas.drawVLine(ox + 0, oy + 1, oy + 13, "│", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawVLine(ox + 119, oy + 1, oy + 13, "│", PURPLE_PRIMARY, BG_DARK);
+    int bottomWallRow = compact30 ? 13 : 13;
+    canvas.drawVLine(ox + 0, oy + 1, oy + bottomWallRow, "│", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawVLine(ox + 119, oy + 1, oy + bottomWallRow, "│", PURPLE_PRIMARY, BG_DARK);
 
-    // Bottom edge with notched center drop (oy + 14 .. oy + 15)
-    canvas.setCell(ox + 0, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 1, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 20, oy + 14, "╲", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 21, ox + 98, oy + 15, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 99, oy + 14, "╱", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 100, ox + 118, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 119, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
+    // Bottom edge with notched center drop
+    if (compact30) {
+        canvas.setCell(ox + 0, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
+        canvas.drawHLine(ox + 1, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
+        canvas.setCell(ox + 20, oy + 14, "╲", PURPLE_PRIMARY, BG_DARK);
+        canvas.drawHLine(ox + 21, ox + 98, oy + 14, "─", PURPLE_ACCENT, BG_DARK);
+        canvas.setCell(ox + 99, oy + 14, "╱", PURPLE_PRIMARY, BG_DARK);
+        canvas.drawHLine(ox + 100, ox + 118, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
+        canvas.setCell(ox + 119, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
+    } else {
+        canvas.setCell(ox + 0, oy + 14, "◥", PURPLE_PRIMARY, BG_DARK);
+        canvas.drawHLine(ox + 1, ox + 19, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
+        canvas.setCell(ox + 20, oy + 14, "╲", PURPLE_PRIMARY, BG_DARK);
+        canvas.drawHLine(ox + 21, ox + 98, oy + 15, "─", PURPLE_ACCENT, BG_DARK);
+        canvas.setCell(ox + 99, oy + 14, "╱", PURPLE_PRIMARY, BG_DARK);
+        canvas.drawHLine(ox + 100, ox + 118, oy + 14, "─", PURPLE_PRIMARY, BG_DARK);
+        canvas.setCell(ox + 119, oy + 14, "◤", PURPLE_PRIMARY, BG_DARK);
+    }
 
     // Thin underline beneath top-left dots and top-right version badge
     canvas.drawHLine(ox + 1, ox + 24, oy + 2, "─", PURPLE_DIM, BG_DARK);
@@ -522,33 +535,51 @@ void drawHeaderPanel(Canvas& canvas, int ox, int oy, const BannerInfo& info) {
     canvas.drawText(sx, sy, vaultDisplay, LAVENDER, BG_DARK);
 }
 
-void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
-    // Main Menu Panel: oy + 17 .. oy + 26
+void drawMainMenuPanel(Canvas& canvas, int ox, int oy, bool compact30) {
+    int mTop = compact30 ? (oy + 15) : (oy + 17);
+    int mBot = compact30 ? (oy + 23) : (oy + 26);
+    int promptY = compact30 ? (oy + 25) : (oy + 29);
+    int footerTopY = compact30 ? (oy + 27) : (oy + 32);
+
     // Top-left notched tab containing "»  MAIN MENU"
-    canvas.setCell(ox + 0, oy + 17, "◢", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 1, ox + 33, oy + 17, "━", PURPLE_PRIMARY, BG_DARK);
-    canvas.setCell(ox + 34, oy + 17, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, mTop, "◢", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 33, mTop, "━", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 34, mTop, "◣", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 35, oy + 18, "╲", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 36, ox + 118, oy + 18, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, oy + 18, "◣", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 35, mTop + 1, "╲", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 36, ox + 118, mTop + 1, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, mTop + 1, "◣", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.drawVLine(ox + 0, oy + 18, oy + 25, "│", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawVLine(ox + 119, oy + 19, oy + 25, "│", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawVLine(ox + 0, mTop + 1, mBot - 1, "│", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawVLine(ox + 119, mTop + 2, mBot - 1, "│", PURPLE_PRIMARY, BG_DARK);
 
-    canvas.setCell(ox + 0, oy + 26, "◥", PURPLE_PRIMARY, BG_DARK);
-    canvas.drawHLine(ox + 1, ox + 118, oy + 26, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, oy + 26, "◤", PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(ox + 0, mBot, "◥", PURPLE_PRIMARY, BG_DARK);
+    canvas.drawHLine(ox + 1, ox + 118, mBot, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, mBot, "◤", PURPLE_PRIMARY, BG_DARK);
 
-    drawMenuWave(canvas, ox, oy);
+    // Subtle mesh accent in bottom-right of main menu panel
+    const char* menuWave[4] = {
+        "         ·░▒░  ",
+        "      ·░▒░▒░   ",
+        "   ·░▒░▒░·     ",
+        " ·░▒░·         "
+    };
+    for (int r = 0; r < 4; ++r) {
+        std::vector<std::string> glyphs = splitUtf8Codepoints(menuWave[r]);
+        for (std::size_t c = 0; c < glyphs.size(); ++c) {
+            if (glyphs[c] != " ") {
+                canvas.setCell(ox + 103 + static_cast<int>(c), mTop + 4 + r, glyphs[c], PURPLE_FAINT, BG_DARK);
+            }
+        }
+    }
 
     // Tab title and thin horizontal underline
-    canvas.drawText(ox + 5, oy + 18, "»", PURPLE_PRIMARY, BG_DARK, true);
-    canvas.drawText(ox + 8, oy + 18, "MAIN MENU", PURPLE_MENU_HDR, BG_DARK, true);
-    canvas.drawHLine(ox + 3, ox + 34, oy + 19, "─", PURPLE_DIM, BG_DARK);
+    canvas.drawText(ox + 5, mTop + 1, "»", PURPLE_PRIMARY, BG_DARK, true);
+    canvas.drawText(ox + 8, mTop + 1, "MAIN MENU", PURPLE_MENU_HDR, BG_DARK, true);
+    canvas.drawHLine(ox + 3, ox + 34, mTop + 2, "─", PURPLE_DIM, BG_DARK);
 
     // Center vertical divider between menu columns
-    canvas.drawVLine(ox + 56, oy + 20, oy + 25, "│", PURPLE_MID, BG_DARK);
+    canvas.drawVLine(ox + 56, mTop + 3, mBot - 1, "│", PURPLE_MID, BG_DARK);
 
     const char* numbers[4] = { "[1]", "[2]", "[3]", "[4]" };
     const char* labels[4] = {
@@ -564,42 +595,110 @@ void drawMainMenuPanel(Canvas& canvas, int ox, int oy) {
         "Close the safety checkpoint"
     };
 
+    int itemsStartY = compact30 ? (mTop + 3) : (mTop + 4);
     for (int i = 0; i < 4; ++i) {
-        int rowY = oy + 21 + i;
+        int rowY = itemsStartY + i;
         canvas.drawText(ox + 7, rowY, numbers[i], NEON_GREEN, BG_DARK, true);
         canvas.drawText(ox + 12, rowY, labels[i], WHITE_TEXT, BG_DARK);
         canvas.drawText(ox + 60, rowY, descriptions[i], LAVENDER, BG_DARK);
     }
 
-    // Prompt line at oy + 29
-    canvas.drawText(ox + 2, oy + 29, "❯", PURPLE_PRIMARY, BG_DARK, true);
-    canvas.drawText(ox + 4, oy + 29, "Select an option [1-4]: ", WHITE_TEXT, BG_DARK);
-    canvas.setCell(ox + 28, oy + 29, "█", PURPLE_PRIMARY, BG_DARK);
+    // Prompt line
+    canvas.drawText(ox + 2, promptY, "❯", PURPLE_PRIMARY, BG_DARK, true);
+    canvas.drawText(ox + 4, promptY, "Select an option [1-4]: ", WHITE_TEXT, BG_DARK);
+    canvas.setCell(ox + 28, promptY, "█", PURPLE_PRIMARY, BG_DARK);
+
+    gPromptRow1Based = promptY + 1;
+    gPromptCol1Based = ox + 29;
 
     // Footer: bottom-left slanted stripes + line; bottom-right angled italic tab
-    canvas.drawHLine(ox + 0, ox + 22, oy + 33, "─", PURPLE_MID, BG_DARK);
-    canvas.setCell(ox + 23, oy + 33, "╲", PURPLE_MID, BG_DARK);
-    canvas.drawHLine(ox + 24, ox + 84, oy + 34, "─", PURPLE_MID, BG_DARK);
+    canvas.drawHLine(ox + 0, ox + 22, footerTopY + 1, "─", PURPLE_MID, BG_DARK);
+    canvas.setCell(ox + 23, footerTopY + 1, "╲", PURPLE_MID, BG_DARK);
+    canvas.drawHLine(ox + 24, ox + 84, footerTopY + 2, "─", PURPLE_MID, BG_DARK);
 
-    canvas.drawText(ox + 2, oy + 34, "/////", PURPLE_PRIMARY, BG_DARK, true);
+    canvas.drawText(ox + 2, footerTopY + 2, "/////", PURPLE_PRIMARY, BG_DARK, true);
 
-    canvas.setCell(ox + 85, oy + 33, "╱", PURPLE_ACCENT, BG_DARK);
-    canvas.drawHLine(ox + 86, ox + 118, oy + 32, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, oy + 32, "◣", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, oy + 33, "│", PURPLE_ACCENT, BG_DARK);
-    canvas.drawHLine(ox + 85, ox + 118, oy + 34, "─", PURPLE_ACCENT, BG_DARK);
-    canvas.setCell(ox + 119, oy + 34, "◤", PURPLE_ACCENT, BG_DARK);
-    canvas.drawText(ox + 89, oy + 33, "Scan • Detect • Eliminate", PURPLE_PRIMARY, BG_DARK, false, true);
+    canvas.setCell(ox + 85, footerTopY + 1, "╱", PURPLE_ACCENT, BG_DARK);
+    canvas.drawHLine(ox + 86, ox + 118, footerTopY, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, footerTopY, "◣", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, footerTopY + 1, "│", PURPLE_ACCENT, BG_DARK);
+    canvas.drawHLine(ox + 85, ox + 118, footerTopY + 2, "─", PURPLE_ACCENT, BG_DARK);
+    canvas.setCell(ox + 119, footerTopY + 2, "◤", PURPLE_ACCENT, BG_DARK);
+    canvas.drawText(ox + 89, footerTopY + 1, "Scan • Detect • Eliminate", PURPLE_PRIMARY, BG_DARK, false, true);
 }
 
-void renderTooSmallMessage(int cols, int rows) {
-    std::ostringstream oss;
-    oss << "\033[?25l\033[48;2;5;3;10m\033[2J\033[H"
-        << "\033[38;2;217;204;255m\033[48;2;5;3;10m"
-        << "\n  Terminal window is too small (" << cols << "x" << rows << ").\n"
-        << "  Please enlarge your terminal to at least 120x35 to display AllClear.\n"
-        << "\033[0m\033[?25h";
-    std::cout << oss.str() << std::flush;
+void drawCompactBanner(Canvas& canvas, int cols, const BannerInfo& info) {
+    int boxW = (cols >= 40) ? cols : 40;
+    canvas.drawBox(0, 0, boxW - 1, 5, PURPLE_PRIMARY, BG_DARK);
+    canvas.setCell(2, 1, "●", DOT_RED, BG_DARK);
+    canvas.setCell(4, 1, "●", DOT_YELLOW, BG_DARK);
+    canvas.setCell(6, 1, "●", DOT_GREEN, BG_DARK);
+    canvas.drawText(9, 1, "ALLCLEAR " + info.version + "  |  Malware & Virus Scanner", TITLE_TOP, BG_DARK, true);
+
+    std::string vtText = info.vt_online ? "[ONLINE]" : "[OFFLINE]";
+    Color vtCol = info.vt_online ? NEON_GREEN : DOT_RED;
+    canvas.drawText(2, 3, "● Signatures: ", LAVENDER, BG_DARK);
+    std::string sigStr = std::to_string(info.signatures);
+    canvas.drawText(16, 3, sigStr, NEON_GREEN, BG_DARK, true);
+    int cx = 16 + static_cast<int>(sigStr.size());
+    canvas.drawText(cx, 3, "  |  VirusTotal: ", LAVENDER, BG_DARK);
+    cx += 17;
+    canvas.drawText(cx, 3, vtText, vtCol, BG_DARK, true);
+    if (boxW >= 78) {
+        cx += static_cast<int>(vtText.size());
+        std::string vpath = info.vault_path;
+        int avail = boxW - cx - 12;
+        if (avail > 6 && static_cast<int>(vpath.size()) > avail) {
+            vpath = "..." + vpath.substr(vpath.size() - static_cast<std::size_t>(avail - 3));
+        }
+        if (avail > 6) {
+            canvas.drawText(cx, 3, "  |  Vault: " + vpath, LAVENDER, BG_DARK);
+        }
+    }
+}
+
+void drawCompactMenu(Canvas& canvas, int cols, int rows) {
+    int boxW = (cols >= 40) ? cols : 40;
+    int mTop = 6;
+    int mBot = (rows >= 18) ? 14 : (rows - 4);
+    if (mBot < mTop + 5) {
+        mBot = mTop + 5;
+    }
+    canvas.drawBox(0, mTop, boxW - 1, mBot, PURPLE_PRIMARY, BG_DARK);
+    canvas.drawText(2, mTop + 1, "» MAIN MENU", PURPLE_MENU_HDR, BG_DARK, true);
+
+    const char* numbers[4] = { "[1]", "[2]", "[3]", "[4]" };
+    const char* labels[4] = {
+        "Scan a File",
+        "Scan History & Override",
+        "Threat Intel & Settings",
+        "Exit AllClear"
+    };
+    const char* descs[4] = {
+        "Heuristic + SHA-256 + VT",
+        "Review scans or flip verdict",
+        "Signatures, rules, VT, Explorer",
+        "Close AllClear"
+    };
+
+    for (int i = 0; i < 4; ++i) {
+        int y = mTop + 2 + i;
+        if (y >= mBot) {
+            break;
+        }
+        canvas.drawText(3, y, numbers[i], NEON_GREEN, BG_DARK, true);
+        canvas.drawText(7, y, labels[i], WHITE_TEXT, BG_DARK);
+        if (boxW >= 76) {
+            canvas.drawText(34, y, descs[i], LAVENDER, BG_DARK);
+        }
+    }
+
+    int promptY = mBot + 2;
+    canvas.drawText(1, promptY, "❯", PURPLE_PRIMARY, BG_DARK, true);
+    canvas.drawText(3, promptY, "Select an option [1-4]: ", WHITE_TEXT, BG_DARK);
+    canvas.setCell(27, promptY, "█", PURPLE_PRIMARY, BG_DARK);
+    gPromptRow1Based = promptY + 1;
+    gPromptCol1Based = 28;
 }
 
 void writeBuffered(const std::string& data) {
@@ -617,23 +716,31 @@ void render_banner(const BannerInfo& info) {
     gLastTermCols = ts.cols;
     gLastTermRows = ts.rows;
 
-    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < DESIGN_HEIGHT)) {
-        gLayoutTooSmall = true;
-        renderTooSmallMessage(ts.cols, ts.rows);
+    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < 30)) {
+        gCompactFallback = true;
+        int w = (ts.cols >= 40) ? ts.cols : 40;
+        int h = (ts.rows >= 16) ? ts.rows : 16;
+        Canvas canvas(w, h, BG_DARK);
+        drawCompactBanner(canvas, w, info);
+        std::string frame = canvas.buildAnsiFrame(true);
+        frame += "\033[7;1H\033[?25h";
+        writeBuffered(frame);
         return;
     }
 
-    gLayoutTooSmall = false;
+    gCompactFallback = false;
+    bool compact30 = (ts.rows < DESIGN_HEIGHT);
+    int layoutH = compact30 ? 30 : DESIGN_HEIGHT;
     int renderCols = (ts.cols >= DESIGN_WIDTH) ? ts.cols : DESIGN_WIDTH;
-    int renderRows = (ts.rows >= DESIGN_HEIGHT) ? ts.rows : DESIGN_HEIGHT;
+    int renderRows = (ts.rows >= layoutH) ? ts.rows : layoutH;
     gOffsetX = (renderCols - DESIGN_WIDTH) / 2;
-    gOffsetY = (renderRows - DESIGN_HEIGHT) / 2;
+    gOffsetY = (renderRows - layoutH) / 2;
 
     Canvas canvas(renderCols, renderRows, BG_DARK);
-    drawHeaderPanel(canvas, gOffsetX, gOffsetY, info);
+    drawHeaderPanel(canvas, gOffsetX, gOffsetY, info, compact30);
     std::string frame = canvas.buildAnsiFrame(true);
     std::ostringstream cursorAfter;
-    cursorAfter << "\033[" << (gOffsetY + 17) << ";1H\033[?25h";
+    cursorAfter << "\033[" << (gOffsetY + (compact30 ? 16 : 17)) << ";1H\033[?25h";
     frame += cursorAfter.str();
     writeBuffered(frame);
 }
@@ -644,30 +751,39 @@ void render_main_menu() {
     gLastTermCols = ts.cols;
     gLastTermRows = ts.rows;
 
-    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < DESIGN_HEIGHT)) {
-        gLayoutTooSmall = true;
-        renderTooSmallMessage(ts.cols, ts.rows);
+    BannerInfo activeInfo = gHasBanner ? gCachedBannerInfo : BannerInfo{};
+
+    if (ts.isTty && (ts.cols < DESIGN_WIDTH || ts.rows < 30)) {
+        gCompactFallback = true;
+        int w = (ts.cols >= 40) ? ts.cols : 40;
+        int h = (ts.rows >= 18) ? ts.rows : 18;
+        Canvas canvas(w, h, BG_DARK);
+        drawCompactBanner(canvas, w, activeInfo);
+        drawCompactMenu(canvas, w, h);
+        std::string frame = canvas.buildAnsiFrame(true);
+        std::ostringstream cursorPos;
+        cursorPos << "\033[" << gPromptRow1Based << ";" << gPromptCol1Based << "H"
+                  << "\033[38;2;243;236;255m\033[48;2;5;3;10m\033[?25h";
+        frame += cursorPos.str();
+        writeBuffered(frame);
         return;
     }
 
-    gLayoutTooSmall = false;
+    gCompactFallback = false;
+    bool compact30 = (ts.rows < DESIGN_HEIGHT);
+    int layoutH = compact30 ? 30 : DESIGN_HEIGHT;
     int renderCols = (ts.cols >= DESIGN_WIDTH) ? ts.cols : DESIGN_WIDTH;
-    int renderRows = (ts.rows >= DESIGN_HEIGHT) ? ts.rows : DESIGN_HEIGHT;
+    int renderRows = (ts.rows >= layoutH) ? ts.rows : layoutH;
     gOffsetX = (renderCols - DESIGN_WIDTH) / 2;
-    gOffsetY = (renderRows - DESIGN_HEIGHT) / 2;
+    gOffsetY = (renderRows - layoutH) / 2;
 
     Canvas canvas(renderCols, renderRows, BG_DARK);
-    if (gHasBanner) {
-        drawHeaderPanel(canvas, gOffsetX, gOffsetY, gCachedBannerInfo);
-    } else {
-        drawHeaderPanel(canvas, gOffsetX, gOffsetY, BannerInfo{});
-    }
-    drawMainMenuPanel(canvas, gOffsetX, gOffsetY);
+    drawHeaderPanel(canvas, gOffsetX, gOffsetY, activeInfo, compact30);
+    drawMainMenuPanel(canvas, gOffsetX, gOffsetY, compact30);
 
     std::string frame = canvas.buildAnsiFrame(true);
-    // Position cursor right on the prompt input column (before the purple block) and show cursor
     std::ostringstream cursorPos;
-    cursorPos << "\033[" << (gOffsetY + 30) << ";" << (gOffsetX + 29) << "H"
+    cursorPos << "\033[" << gPromptRow1Based << ";" << gPromptCol1Based << "H"
               << "\033[38;2;243;236;255m\033[48;2;5;3;10m\033[?25h";
     frame += cursorPos.str();
 
@@ -698,8 +814,9 @@ int prompt_choice() {
         if (trimmed.size() == 1 && trimmed[0] >= '1' && trimmed[0] <= '4') {
             int choice = static_cast<int>(trimmed[0] - '0');
             if (choice == 4) {
+                int exitRow = gCompactFallback ? (gPromptRow1Based + 2) : (gOffsetY + ((gLastTermRows < DESIGN_HEIGHT) ? 30 : DESIGN_HEIGHT));
                 std::ostringstream exitPos;
-                exitPos << "\033[" << (gOffsetY + DESIGN_HEIGHT) << ";1H\033[0m\n";
+                exitPos << "\033[" << exitRow << ";1H\033[0m\n";
                 writeBuffered(exitPos.str());
             } else {
                 std::cout << "\033[0m" << std::flush;
@@ -708,21 +825,19 @@ int prompt_choice() {
         }
 
         // Invalid input: re-render prompt line cleanly with short red error and ask again
-        if (!gLayoutTooSmall) {
-            std::ostringstream out;
-            out << "\033[" << (gOffsetY + 30) << ";" << (gOffsetX + 1) << "H"
-                << "\033[48;2;5;3;10m" << std::string(118, ' ')
-                << "\033[" << (gOffsetY + 30) << ";" << (gOffsetX + 3) << "H"
-                << "\033[1;38;2;138;43;226m❯\033[0m\033[48;2;5;3;10m "
-                << "\033[38;2;243;236;255mSelect an option [1-4]: "
-                << "\033[38;2;138;43;226m█"
-                << "\033[38;2;255;85;85m  Invalid choice — enter 1, 2, 3, or 4."
-                << "\033[" << (gOffsetY + 30) << ";" << (gOffsetX + 29) << "H"
-                << "\033[38;2;243;236;255m\033[48;2;5;3;10m\033[?25h";
-            writeBuffered(out.str());
-        } else {
-            std::cout << "\033[38;2;255;85;85mInvalid choice — enter 1, 2, 3, or 4: \033[0m" << std::flush;
-        }
+        int clearWidth = gCompactFallback ? ((gLastTermCols >= 40) ? gLastTermCols - 2 : 38) : 118;
+        int promptStartCol = gCompactFallback ? 2 : (gOffsetX + 3);
+        std::ostringstream out;
+        out << "\033[" << gPromptRow1Based << ";1H"
+            << "\033[48;2;5;3;10m" << std::string(static_cast<std::size_t>(clearWidth), ' ')
+            << "\033[" << gPromptRow1Based << ";" << promptStartCol << "H"
+            << "\033[1;38;2;138;43;226m❯\033[0m\033[48;2;5;3;10m "
+            << "\033[38;2;243;236;255mSelect an option [1-4]: "
+            << "\033[38;2;138;43;226m█"
+            << "\033[38;2;255;85;85m  Invalid choice — enter 1-4."
+            << "\033[" << gPromptRow1Based << ";" << gPromptCol1Based << "H"
+            << "\033[38;2;243;236;255m\033[48;2;5;3;10m\033[?25h";
+        writeBuffered(out.str());
     }
 }
 

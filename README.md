@@ -225,7 +225,7 @@ cmake --build .
 For crisp box borders, braille shield shading, and 24-bit truecolor rendering without glyphs breaking:
 
 - Set your **Windows Terminal** profile font to **`JetBrains Mono`** (recommended) or **`Cascadia Mono`**.
-- Size your terminal window to at least **`120 x 35`** (wider windows automatically center the UI on a `#05030A` canvas).
+- Adapts automatically to any terminal size: renders the full layout at **`120 x 30`** (standard Windows Terminal) or **`120 x 35+`** (centered), with a clean compact layout for smaller panes.
 
 ---
 
