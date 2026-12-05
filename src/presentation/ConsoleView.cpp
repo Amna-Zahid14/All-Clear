@@ -12,6 +12,8 @@
 // Enables ANSI color escape codes on Windows via SetConsoleMode
 void ConsoleView::enableAnsiColors() {
 #ifdef _WIN32
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
     if (hOut != INVALID_HANDLE_VALUE) {
         DWORD dwMode = 0;
@@ -68,7 +70,7 @@ void ConsoleView::printVerdictCard(const FileEntity& file,
     std::cout << "\n+-------------------------------------------------------------+\n";
     std::cout << "| File: " << file.getName() << " (" << formatSize(file.getSizeInBytes()) << ")\n";
     std::cout << "| Verdict: " << colorCode << verdictStr << RESET
-              << " (Score: " << score.getTotalPoints() << "/100)\n";
+              << " (Score: " << verdict.getScore() << "/100)\n";
     std::cout << "|\n";
     std::cout << "| Heuristics / Reasoning:\n";
 
