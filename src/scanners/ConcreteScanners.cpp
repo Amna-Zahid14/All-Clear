@@ -19,6 +19,15 @@ std::string toLowerString(const std::string& input) {
     return result;
 }
 
+std::string toUpperString(const std::string& input) {
+    std::string result = input;
+    for (int i = 0; i < static_cast<int>(result.size()); ++i) {
+        unsigned char ch = static_cast<unsigned char>(result[i]);
+        result[i] = static_cast<char>(std::toupper(ch));
+    }
+    return result;
+}
+
 std::string extractExtension(const std::string& fileName) {
     int dotPos = -1;
     for (int i = static_cast<int>(fileName.size()) - 1; i >= 0; --i) {
@@ -60,9 +69,10 @@ bool containsSubstring(const char* buffer, int length, const std::string& needle
     return false;
 }
 
-bool isBase64Char(char ch) {
+bool isBase64BodyChar(char ch) {
     unsigned char uch = static_cast<unsigned char>(ch);
-    return std::isalnum(uch) != 0 || ch == '+' || ch == '/' || ch == '=';
+    // Exclude '=' here so horizontal divider lines like "========" do not false-positive.
+    return std::isalnum(uch) != 0 || ch == '+' || ch == '/';
 }
 
 double computeShannonEntropy(const char* buffer, int length) {
@@ -117,8 +127,8 @@ RiskScore ExtensionScanner::evaluate(const FileEntity& file, const RawFileData& 
     std::string targetName = raw.fileName.empty() ? file.getName() : raw.fileName;
     std::string ext = extractExtension(targetName);
 
-    const char* riskyExtensions[4] = { ".exe", ".bat", ".vbs", ".scr" };
-    for (int i = 0; i < 4; ++i) {
+    const char* riskyExtensions[7] = { ".exe", ".bat", ".vbs", ".scr", ".ps1", ".cmd", ".hta" };
+    for (int i = 0; i < 7; ++i) {
         if (ext == riskyExtensions[i]) {
             return RiskScore(35, "Risky file extension detected: " + ext);
         }
@@ -167,15 +177,40 @@ RiskScore MagicNumberScanner::evaluate(const FileEntity& file, const RawFileData
     std::string ext = extractExtension(targetName);
 
     bool hasMzHeader = (raw.buffer[0] == 'M' && raw.buffer[1] == 'Z');
-    if (hasMzHeader && ext != ".exe" && ext != ".dll" && ext != ".scr") {
+    if (hasMzHeader && ext != ".exe" && ext != ".dll" && ext != ".scr" && ext != ".sys") {
         return RiskScore(75, "File header is a Windows executable (MZ) disguised as " + ext);
     }
 
-    if (ext == ".pdf" && raw.length >= 4) {
-        bool hasPdfHeader = (raw.buffer[0] == '%' && raw.buffer[1] == 'P' &&
-                             raw.buffer[2] == 'D' && raw.buffer[3] == 'F');
-        if (!hasPdfHeader) {
-            return RiskScore(45, "File claims .pdf extension but lacks %PDF header bytes");
+    if (raw.length >= 4) {
+        bool hasElfHeader = (static_cast<unsigned char>(raw.buffer[0]) == 0x7F &&
+                             raw.buffer[1] == 'E' && raw.buffer[2] == 'L' && raw.buffer[3] == 'F');
+        if (hasElfHeader && !ext.empty() && ext != ".elf" && ext != ".so" && ext != ".bin") {
+            return RiskScore(75, "File header is an ELF binary disguised as " + ext);
+        }
+
+        if (ext == ".pdf") {
+            bool hasPdfHeader = (raw.buffer[0] == '%' && raw.buffer[1] == 'P' &&
+                                 raw.buffer[2] == 'D' && raw.buffer[3] == 'F');
+            if (!hasPdfHeader) {
+                return RiskScore(45, "File claims .pdf extension but lacks %PDF header bytes");
+            }
+        }
+
+        if (ext == ".png") {
+            bool hasPngHeader = (static_cast<unsigned char>(raw.buffer[0]) == 0x89 &&
+                                 raw.buffer[1] == 'P' && raw.buffer[2] == 'N' && raw.buffer[3] == 'G');
+            if (!hasPngHeader) {
+                return RiskScore(45, "File claims .png extension but lacks PNG header bytes");
+            }
+        }
+
+        if (ext == ".jpg" || ext == ".jpeg") {
+            bool hasJpgHeader = (static_cast<unsigned char>(raw.buffer[0]) == 0xFF &&
+                                 static_cast<unsigned char>(raw.buffer[1]) == 0xD8 &&
+                                 static_cast<unsigned char>(raw.buffer[2]) == 0xFF);
+            if (!hasJpgHeader) {
+                return RiskScore(45, "File claims JPEG extension but lacks JPEG header bytes");
+            }
         }
     }
 
@@ -195,9 +230,9 @@ RiskScore ExtensionSpoofScanner::evaluate(const FileEntity& file, const RawFileD
     std::string targetName = toLowerString(raw.fileName.empty() ? file.getName() : raw.fileName);
     std::string finalExt = extractExtension(targetName);
 
-    const char* riskyFinal[5] = { ".exe", ".bat", ".vbs", ".scr", ".cmd" };
+    const char* riskyFinal[8] = { ".exe", ".bat", ".vbs", ".scr", ".cmd", ".ps1", ".js", ".hta" };
     bool endsRisky = false;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 8; ++i) {
         if (finalExt == riskyFinal[i]) {
             endsRisky = true;
             break;
@@ -208,8 +243,8 @@ RiskScore ExtensionSpoofScanner::evaluate(const FileEntity& file, const RawFileD
         return RiskScore();
     }
 
-    const char* decoyExtensions[6] = { ".pdf.", ".doc.", ".docx.", ".txt.", ".jpg.", ".png." };
-    for (int i = 0; i < 6; ++i) {
+    const char* decoyExtensions[9] = { ".pdf.", ".doc.", ".docx.", ".txt.", ".jpg.", ".jpeg.", ".png.", ".xls.", ".xlsx." };
+    for (int i = 0; i < 9; ++i) {
         if (targetName.find(decoyExtensions[i]) != std::string::npos) {
             return RiskScore(60, "Double extension spoof detected in filename: " + targetName);
         }
@@ -264,7 +299,7 @@ RiskScore EncodedPayloadScanner::evaluate(const FileEntity& file, const RawFileD
     // Flag long contiguous Base64-looking character runs (64+ characters).
     int runLength = 0;
     for (int i = 0; i < raw.length; ++i) {
-        if (isBase64Char(raw.buffer[i])) {
+        if (isBase64BodyChar(raw.buffer[i])) {
             ++runLength;
             if (runLength >= 64) {
                 return RiskScore(45, "Long contiguous Base64-like payload detected (possible obfuscation)");
@@ -344,6 +379,9 @@ RuleBasedScanner::RuleBasedScanner(const std::string& rulesFilePath) : rules() {
 
     std::string line;
     while (std::getline(in, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r') {
+            line.erase(line.size() - 1);
+        }
         if (line.empty() || line[0] == '#') {
             continue;
         }
@@ -359,7 +397,8 @@ RuleBasedScanner::RuleBasedScanner(const std::string& rulesFilePath) : rules() {
         }
 
         Rule rule;
-        if (toLowerString(field) == "extension") {
+        std::string fieldUpper = toUpperString(field);
+        if (fieldUpper == "EXTENSION") {
             // Format: EXTENSION .scr BLOCK
             rule.field = "EXTENSION";
             rule.comparisonOperator = "==";
@@ -367,17 +406,17 @@ RuleBasedScanner::RuleBasedScanner(const std::string& rulesFilePath) : rules() {
             if (!(iss >> act)) {
                 continue;
             }
-            rule.action = act;
+            rule.action = toUpperString(act);
             rules.add(rule);
         } else {
             // Format: SIZE > 50MB WARN  or  ENTROPY > 7.5 WARN
             if (!(iss >> val >> act)) {
                 continue;
             }
-            rule.field = field;
+            rule.field = fieldUpper;
             rule.comparisonOperator = op;
             rule.value = val;
-            rule.action = act;
+            rule.action = toUpperString(act);
             rules.add(rule);
         }
     }
@@ -391,20 +430,25 @@ RiskScore RuleBasedScanner::evaluate(const FileEntity& file, const RawFileData& 
 
     for (int i = 0; i < rules.size(); ++i) {
         Rule rule = rules.get(i);
-        std::string fieldUpper = rule.field;
-        int points = (rule.action == "BLOCK") ? 80 : 35;
+        std::string fieldUpper = toUpperString(rule.field);
+        std::string actionUpper = toUpperString(rule.action);
+        int points = (actionUpper == "BLOCK") ? 80 : 35;
 
         if (fieldUpper == "EXTENSION" && ext == toLowerString(rule.value)) {
-            total = total + RiskScore(points, "User policy rule matched extension " + rule.value + " (" + rule.action + ")");
+            total = total + RiskScore(points, "User policy rule matched extension " + rule.value + " (" + actionUpper + ")");
         } else if (fieldUpper == "SIZE") {
             long threshold = parseSizeThreshold(rule.value);
-            if (rule.comparisonOperator == ">" && file.getSizeInBytes() > threshold) {
-                total = total + RiskScore(points, "User policy rule matched SIZE > " + rule.value + " (" + rule.action + ")");
+            bool matched = (rule.comparisonOperator == ">" && file.getSizeInBytes() > threshold) ||
+                           (rule.comparisonOperator == "<" && file.getSizeInBytes() < threshold);
+            if (matched) {
+                total = total + RiskScore(points, "User policy rule matched SIZE " + rule.comparisonOperator + " " + rule.value + " (" + actionUpper + ")");
             }
         } else if (fieldUpper == "ENTROPY") {
             double threshold = std::atof(rule.value.c_str());
-            if (rule.comparisonOperator == ">" && entropy > threshold) {
-                total = total + RiskScore(points, "User policy rule matched ENTROPY > " + rule.value + " (" + rule.action + ")");
+            bool matched = (rule.comparisonOperator == ">" && entropy > threshold) ||
+                           (rule.comparisonOperator == "<" && entropy < threshold);
+            if (matched) {
+                total = total + RiskScore(points, "User policy rule matched ENTROPY " + rule.comparisonOperator + " " + rule.value + " (" + actionUpper + ")");
             }
         }
     }
